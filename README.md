@@ -15,7 +15,7 @@
 | 模块 | 已有成果 | 尚未验收 |
 |---|---|---|
 | 数据与分析 | 已提交 430,664 条清洗记录、20 个候选职位、190 对距离、371 个地区的相似排名、三个案例和五题报告。数据侧 23 项测试通过 | 100 条人工抽检、同伴复算、真实页面核对 |
-| 后端 | 主线已有 FastAPI 路由、模型、模拟响应和契约测试 | 导入器与真实查询仍为占位，业务接口在真实模式下返回 503 |
+| 后端 | 已实现 `import_data.py`（clean-v1 导入自检）与元信息、选项、概览、地区、画像、明细分页的真实查询 | `/jobs/distance`、`/regions/similar` 真实取数待 D 的算法服务；H3 联调与 D 复测 |
 | 前端 | 主线已有三页、筛选联动、图表、明细和模拟/真实模式切换 | 真实数据联调、使用测试、最终截图与演示 |
 
 ### 每个人负责交什么
@@ -61,9 +61,14 @@ py -3.12 -m venv .venv
 # 2) 安装依赖
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
-# 3) 启动服务
+# 3) 构建数据库并自检（读 clean-v1，生成 backend/data/vis.duckdb，约 3 秒）
+.\.venv\Scripts\python.exe backend\scripts\import_data.py
+
+# 4) 启动服务
 .\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --reload --port 8000
 ```
+
+`import_data.py` 会核对 manifest 与 parquet 哈希、跑 jsonschema、校验主键/行数/重复标记/空值/版本，并抽查 10 条明细与 5 组统计；失败时非零退出且不留半个库。数据库被 `.gitignore` 排除，换机器重跑即可；需要并存多份库时用 `--db` 或环境变量 `VIS_DB_PATH`。
 
 启动后：
 
@@ -85,8 +90,9 @@ npm run dev   # 固定 5173，/api 代理到 127.0.0.1:8000
 
 | 场景 | 条件 | `data_version` |
 |---|---|---|
-| 结构联调 | 未导入清洗数据，且 `APP_ALLOW_MOCK=1`（默认） | `mock-v1` |
-| 真实查询分支 | 已有 Parquet 与 manifest，真实查询尚未接通 | 业务请求返回 503，接通后应为 `clean-v1` |
+| 结构联调 | 未建库，且 `APP_ALLOW_MOCK=1`（默认） | `mock-v1` |
+| 真实查询 | 已运行 `import_data.py`，`backend/data/vis.duckdb` 与 manifest 可读 | `clean-v1` |
+| 缺数据 | 未建库，且 `APP_ALLOW_MOCK=0` | 503 `DATA_NOT_READY` |
 
 ```powershell
 # 答辩与最终验收：必须关掉模拟，缺失数据要暴露成 503 而不是假装有数
@@ -110,11 +116,11 @@ $env:APP_ALLOW_MOCK="0"
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-覆盖：外壳结构、422/404 统一错误格式、分页边界、全局基线作用域，以及 14 个模拟样例与 Pydantic 模型的一致性。
+覆盖：外壳结构、422/404 统一错误格式、分页边界、全局基线作用域、14 个模拟样例与 Pydantic 模型的一致性，以及 clean-v1 真实查询（逐条核对 `reference_checks.json` 与 V5 验收数字）。真实查询测试会在临时目录建库，不依赖本机已有的 `vis.duckdb`。
 
 ## 已知限制（不是缺陷）
 
-1. **B04/B05 未完成**：真实数据的导入与统计查询尚未实现，请求真实数据会得到 503 `DATA_NOT_READY`。当前所有成功响应都来自 `mock-v1`。
+1. **算法接口未接入**：`/jobs/distance`、`/regions/similar` 在真实模式下返回 503 `DATA_NOT_READY`，等 D 的 `analysis.py` 与 B3 路由接线；`/meta` 已返回真实 `analysis_version` 与 20 个候选职位。
 2. `/regions` 暂不提供地区行业结构，C03 的行业占比比较需要先确认 CC-001（见契约第 12 节）。
 3. `distance` 与 `similar` 是**全局基线**，不随页面筛选重算，接口会在 `meta.scope` 与文案里标明。
 

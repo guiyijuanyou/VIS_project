@@ -7,6 +7,7 @@ r"""契约形状测试：接口外壳、错误格式、分页边界、模拟样�
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -41,8 +42,14 @@ ENVELOPE_MODEL_BY_PREFIX = {
 
 
 @pytest.fixture(scope="module")
-def client() -> TestClient:
-    return TestClient(app)
+def client(tmp_path_factory: pytest.TempPathFactory) -> Iterator[TestClient]:
+    # 强制走模拟分支：指向不存在的库并允许 mock，避免本机真实库影响契约形状测试。
+    mp = pytest.MonkeyPatch()
+    mp.setenv("VIS_DB_PATH", str(tmp_path_factory.mktemp("mock") / "absent.duckdb"))
+    mp.setenv("APP_ALLOW_MOCK", "1")
+    with TestClient(app) as test_client:
+        yield test_client
+    mp.undo()
 
 
 def _model_for(path: str):

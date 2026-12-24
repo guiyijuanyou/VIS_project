@@ -1,0 +1,38 @@
+"""字段说明（/meta 的 fields）。与数据契约 3.2 一一对应，不发真实名称。"""
+
+from __future__ import annotations
+
+FIELD_DOCS: tuple[dict[str, object], ...] = (
+    {"name": "record_id", "data_type": "string", "nullable": False, "unit": None,
+     "description": "本数据版本内唯一的记录标识"},
+    {"name": "source_row", "data_type": "integer", "nullable": False, "unit": None,
+     "description": "Excel 1-based 行号，首条数据为 2"},
+    {"name": "job_title", "data_type": "string", "nullable": True, "unit": None,
+     "description": "职位类别代码，不是招聘记录 ID"},
+    {"name": "city", "data_type": "string", "nullable": True, "unit": None,
+     "description": "地区代码，不能解读为真实城市名"},
+    {"name": "experience", "data_type": "string", "nullable": True, "unit": None,
+     "description": "经验类别代码，无序"},
+    {"name": "education", "data_type": "string", "nullable": True, "unit": None,
+     "description": "学历类别代码，无序"},
+    {"name": "company", "data_type": "string", "nullable": True, "unit": None,
+     "description": "企业代码，无真实企业名"},
+    {"name": "company_type", "data_type": "string", "nullable": True, "unit": None,
+     "description": "行业类别代码，不是企业规模或所有制"},
+    {"name": "salary_raw", "data_type": "string", "nullable": True, "unit": None,
+     "description": "原始薪资文本，不被派生字段覆盖"},
+    {"name": "salary_lower", "data_type": "number", "nullable": True, "unit": "K",
+     "description": "报价下界"},
+    {"name": "salary_upper", "data_type": "number", "nullable": True, "unit": "K",
+     "description": "报价上界"},
+    {"name": "salary_mid", "data_type": "number", "nullable": True, "unit": "K",
+     "description": "报价中点，仅 valid_range 有值"},
+    {"name": "salary_unit", "data_type": "string", "nullable": True, "unit": None,
+     "description": "K 或 other；主统计只用 K"},
+    {"name": "pay_months", "data_type": "integer", "nullable": True, "unit": "月",
+     "description": "文本明确给出的几薪，未注明为 null"},
+    {"name": "salary_status", "data_type": "string", "nullable": False, "unit": None,
+     "description": "薪资解析状态枚举"},
+    {"name": "is_extra_duplicate", "data_type": "boolean", "nullable": False, "unit": None,
+     "description": "七原始字段完全相同的非首次记录"},
+)

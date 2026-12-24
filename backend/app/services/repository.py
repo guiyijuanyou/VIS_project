@@ -1,21 +1,29 @@
-"""数据访问层。
+"""数据访问层：模拟样例与 DuckDB 真实查询的唯一入口。
 
-当前只实现模拟响应（`contracts/v1/examples`），真实查询在 B04/B05 接入 DuckDB 后替换
-`_require_real_impl` 之后的分支。路由不关心数据来自哪里。
+路由不关心数据来自哪里。真实查询要求先运行 backend/scripts/import_data.py 建库；
+库或 manifest 缺失时按契约返回 503 DATA_NOT_READY，不隐式回落到模拟数据。
 """
 
 from __future__ import annotations
 
 import json
 import math
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import Any, Iterator, Sequence
+
+import duckdb
 
 from ..core.envelope import FilterSet
 from ..core.errors import data_not_ready, not_found
 from ..schemas import (
+    Capabilities,
+    CodeOption,
     DistanceComponent,
     Distribution,
+    FieldDoc,
+    FilterOptions,
     JobDistanceData,
     JobOptionItem,
     JobOptionsData,
@@ -27,21 +35,49 @@ from ..schemas import (
     RecordsData,
     RegionStats,
     RegionsData,
+    SalaryQuantiles,
+    SalarySummary,
+    ShareItem,
     SimilarRegionItem,
     SimilarRegionsData,
 )
 from ..settings import (
+    ANALYSIS_DIR,
     EXAMPLES_DIR,
     MOCK_DATA_VERSION,
     SAMPLE_THRESHOLD,
     allow_mock,
+    db_path,
     real_data_ready,
     real_data_version,
+    real_manifest,
+)
+from .catalog import FIELD_DOCS
+
+REAL_ALGORITHM_PENDING = (
+    "算法接口（/jobs/distance、/regions/similar）尚未接入真实结果（B3，等待 D 的 analysis 服务）"
 )
 
-REAL_IMPL_PENDING = (
-    "真实统计查询尚未实现（B04/B05 里程碑）；"
-    "当前请以 APP_ALLOW_MOCK=1 启动，用共享模拟响应做结构联调"
+VALID_SALARY = "salary_status = 'valid_range' AND salary_unit = 'K'"
+FILTER_COLUMNS = ("city", "job_title", "company_type", "education", "experience")
+PROFILE_DIMENSIONS = ("city", "company_type", "education", "experience")
+RECORD_COLUMNS = (
+    "record_id",
+    "source_row",
+    "job_title",
+    "city",
+    "experience",
+    "education",
+    "company",
+    "company_type",
+    "salary_raw",
+    "salary_lower",
+    "salary_upper",
+    "salary_mid",
+    "salary_unit",
+    "pay_months",
+    "salary_status",
+    "is_extra_duplicate",
 )
 
 
@@ -63,6 +99,9 @@ def get_state() -> DatasetState:
     )
 
 
+# ---------------------------------------------------------------- 模拟样例
+
+
 @lru_cache(maxsize=1)
 def _examples() -> dict[str, dict]:
     if not EXAMPLES_DIR.is_dir():
@@ -80,27 +119,299 @@ def _data(name: str) -> dict:
         raise data_not_ready(f"缺少模拟样例 {name}.json") from exc
 
 
-def _require_real_impl() -> None:
-    raise data_not_ready(REAL_IMPL_PENDING)
+def _require_real_algorithm() -> None:
+    raise data_not_ready(REAL_ALGORITHM_PENDING)
 
 
 def _empty_distribution() -> Distribution:
     return Distribution(denominator=0, items=[])
 
 
+# ---------------------------------------------------------------- 真实查询基础
+
+
+@contextmanager
+def _connect() -> Iterator[duckdb.DuckDBPyConnection]:
+    path = db_path()
+    if not path.is_file():
+        raise data_not_ready("数据库尚未生成，请先运行 backend/scripts/import_data.py")
+    connection = duckdb.connect(str(path), read_only=True)
+    try:
+        yield connection
+    finally:
+        connection.close()
+
+
+def _build_where(
+    filters: FilterSet, extra: Sequence[str] = ()
+) -> tuple[str, list[Any]]:
+    """同字段 OR、字段间 AND；启用薪资筛选时只保留主口径记录。"""
+    clauses: list[str] = []
+    params: list[Any] = []
+    for column in FILTER_COLUMNS:
+        values = getattr(filters, column)
+        if values:
+            clauses.append(f"{column} IN ({', '.join(['?'] * len(values))})")
+            params.extend(values)
+    if filters.salary_min is not None or filters.salary_max is not None:
+        clauses.append(VALID_SALARY)
+        if filters.salary_min is not None:
+            clauses.append("salary_mid >= ?")
+            params.append(filters.salary_min)
+        if filters.salary_max is not None:
+            clauses.append("salary_mid <= ?")
+            params.append(filters.salary_max)
+    clauses.extend(extra)
+    where = " WHERE " + " AND ".join(clauses) if clauses else ""
+    return where, params
+
+
+def _float_or_none(value: object) -> float | None:
+    if value is None:
+        return None
+    number = float(value)
+    if math.isnan(number) or math.isinf(number):
+        return None
+    return number
+
+
+def _real_meta() -> MetaData:
+    with _connect() as connection:
+        options: dict[str, list[CodeOption]] = {}
+        for column in ("city", "company_type", "education", "experience"):
+            rows = connection.execute(
+                f"SELECT DISTINCT {column} FROM records WHERE {column} IS NOT NULL ORDER BY {column}"
+            ).fetchall()
+            options[column] = [CodeOption(value=row[0], label=row[0]) for row in rows]
+    analysis_version, candidates = _analysis_meta()
+    return MetaData(
+        fields=[FieldDoc(**doc) for doc in FIELD_DOCS],
+        filter_options=FilterOptions(**options),
+        capabilities=Capabilities(),
+        analysis_version=analysis_version,
+        distance_candidates=candidates,
+        sample_threshold=SAMPLE_THRESHOLD,
+    )
+
+
+def _analysis_meta() -> tuple[str | None, list[CodeOption] | None]:
+    """读取 analysis-v1 的版本与候选列表；版本或 parquet 哈希不匹配时返回 null。"""
+    path = ANALYSIS_DIR / "analysis_manifest.json"
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, None
+    data_manifest = real_manifest()
+    if (
+        manifest.get("data_version") != data_manifest.get("data_version")
+        or manifest.get("source_parquet_sha256") != data_manifest.get("output_sha256")
+    ):
+        return None, None
+    version = manifest.get("analysis_version")
+    candidates = manifest.get("distance_candidates") or []
+    options = [CodeOption(value=code, label=code) for code in candidates] if candidates else None
+    return (str(version) if version else None), options
+
+
+def _real_overview(filters: FilterSet) -> OverviewData:
+    where, params = _build_where(filters)
+    with _connect() as connection:
+        row = connection.execute(
+            f"""
+            SELECT count(*) AS total_records,
+                   count(DISTINCT company) AS company_count,
+                   count(DISTINCT job_title) AS job_count,
+                   count(*) FILTER (WHERE {VALID_SALARY}) AS salary_valid_count,
+                   quantile_cont(salary_mid, 0.5) FILTER (WHERE {VALID_SALARY}) AS salary_median
+            FROM records{where}
+            """,
+            params,
+        ).fetchone()
+    return OverviewData(
+        total_records=int(row[0]),
+        company_count=int(row[1]),
+        job_count=int(row[2]),
+        salary_valid_count=int(row[3]),
+        salary_median=_float_or_none(row[4]),
+    )
+
+
+def _real_regions(filters: FilterSet) -> RegionsData:
+    where, params = _build_where(filters, extra=("city IS NOT NULL",))
+    with _connect() as connection:
+        rows = connection.execute(
+            f"""
+            SELECT city,
+                   count(*) AS total_records,
+                   count(DISTINCT company) AS company_count,
+                   count(*) FILTER (WHERE {VALID_SALARY}) AS salary_valid_count,
+                   quantile_cont(salary_mid, 0.25) FILTER (WHERE {VALID_SALARY}) AS q1,
+                   quantile_cont(salary_mid, 0.5) FILTER (WHERE {VALID_SALARY}) AS median,
+                   quantile_cont(salary_mid, 0.75) FILTER (WHERE {VALID_SALARY}) AS q3,
+                   min(salary_mid) FILTER (WHERE {VALID_SALARY}) AS min_value,
+                   max(salary_mid) FILTER (WHERE {VALID_SALARY}) AS max_value
+            FROM records{where}
+            GROUP BY city
+            ORDER BY total_records DESC, city ASC
+            """,
+            params,
+        ).fetchall()
+
+    items: list[RegionStats] = []
+    for city, total, companies, valid, q1, median, q3, low, high in rows:
+        valid_count = int(valid)
+        salary = None
+        if valid_count:
+            salary = SalaryQuantiles(
+                q1=_float_or_none(q1),
+                median=_float_or_none(median),
+                q3=_float_or_none(q3),
+                min=_float_or_none(low),
+                max=_float_or_none(high),
+            )
+        items.append(
+            RegionStats(
+                city=city,
+                total_records=int(total),
+                company_count=int(companies),
+                salary_valid_count=valid_count,
+                salary=salary,
+                small_sample=valid_count < SAMPLE_THRESHOLD,
+            )
+        )
+    return RegionsData(items=items)
+
+
+def _real_job_options(q: str | None, page: int, page_size: int) -> JobOptionsData:
+    where = ""
+    params: list[Any] = []
+    if q:
+        where = " WHERE contains(job_title, ?)"
+        params.append(q)
+    offset = (page - 1) * page_size
+    with _connect() as connection:
+        total = int(
+            connection.execute(
+                f"SELECT count(DISTINCT job_title) FROM records{where}", params
+            ).fetchone()[0]
+        )
+        rows = connection.execute(
+            f"""
+            SELECT job_title, count(*) AS n
+            FROM records{where}
+            GROUP BY job_title
+            ORDER BY n DESC, job_title ASC
+            LIMIT ? OFFSET ?
+            """,
+            [*params, page_size, offset],
+        ).fetchall()
+    items = [
+        JobOptionItem(job_title=title, label=title, total_records=int(count))
+        for title, count in rows
+    ]
+    return JobOptionsData(items=items, page=page, page_size=page_size, total=total)
+
+
+def _real_profile(filters: FilterSet, job_title: str) -> JobProfileData:
+    where, params = _build_where(filters)
+    with _connect() as connection:
+        exists = connection.execute(
+            "SELECT 1 FROM records WHERE job_title = ? LIMIT 1", [job_title]
+        ).fetchone()
+        if exists is None:
+            raise not_found(f"职位代码 {job_title} 不存在", field="job_title")
+
+        row = connection.execute(
+            f"""
+            SELECT count(*),
+                   count(*) FILTER (WHERE {VALID_SALARY}),
+                   quantile_cont(salary_mid, 0.25) FILTER (WHERE {VALID_SALARY}),
+                   quantile_cont(salary_mid, 0.5) FILTER (WHERE {VALID_SALARY}),
+                   quantile_cont(salary_mid, 0.75) FILTER (WHERE {VALID_SALARY}),
+                   min(salary_mid) FILTER (WHERE {VALID_SALARY}),
+                   max(salary_mid) FILTER (WHERE {VALID_SALARY})
+            FROM records{where}
+            """,
+            params,
+        ).fetchone()
+        total = int(row[0])
+        salary = SalarySummary(
+            valid_count=int(row[1]),
+            q1=_float_or_none(row[2]),
+            median=_float_or_none(row[3]),
+            q3=_float_or_none(row[4]),
+            min=_float_or_none(row[5]),
+            max=_float_or_none(row[6]),
+        )
+
+        distributions: dict[str, Distribution] = {}
+        for column in PROFILE_DIMENSIONS:
+            rows = connection.execute(
+                f"""
+                SELECT {column} AS value, count(*) AS n
+                FROM records{where}
+                GROUP BY {column}
+                ORDER BY n DESC, value ASC NULLS LAST
+                """,
+                params,
+            ).fetchall()
+            items = [
+                ShareItem(
+                    value=value,
+                    count=int(count),
+                    share=(int(count) / total) if total else 0.0,
+                )
+                for value, count in rows
+            ]
+            distributions[column] = Distribution(denominator=total, items=items)
+
+    return JobProfileData(
+        job_title=job_title,
+        label=job_title,
+        total_records=total,
+        salary=salary,
+        distributions=ProfileDistributions(**distributions),
+    )
+
+
+def _real_records(
+    filters: FilterSet, page: int, page_size: int
+) -> RecordsData:
+    where, params = _build_where(filters)
+    offset = (page - 1) * page_size
+    with _connect() as connection:
+        total = int(
+            connection.execute(f"SELECT count(*) FROM records{where}", params).fetchone()[0]
+        )
+        rows = connection.execute(
+            f"""
+            SELECT {', '.join(RECORD_COLUMNS)}
+            FROM records{where}
+            ORDER BY source_row ASC
+            LIMIT ? OFFSET ?
+            """,
+            [*params, page_size, offset],
+        ).fetchall()
+    items = [Record(**dict(zip(RECORD_COLUMNS, row))) for row in rows]
+    return RecordsData(items=items, page=page, page_size=page_size, total=total)
+
+
+# ---------------------------------------------------------------- 对外入口
+
+
 def meta(state: DatasetState) -> MetaData:
-    if not state.use_mock:
-        _require_real_impl()
-    payload = dict(_data("meta"))
-    payload["sample_threshold"] = SAMPLE_THRESHOLD
-    return MetaData(**payload)
+    if state.use_mock:
+        payload = dict(_data("meta"))
+        payload["sample_threshold"] = SAMPLE_THRESHOLD
+        return MetaData(**payload)
+    return _real_meta()
 
 
 def job_options(
     state: DatasetState, q: str | None, page: int, page_size: int
 ) -> JobOptionsData:
     if not state.use_mock:
-        _require_real_impl()
+        return _real_job_options(q, page, page_size)
     items = [JobOptionItem(**item) for item in _data("options.jobs")["items"]]
     if q:
         items = [item for item in items if q in item.job_title]
@@ -114,21 +425,21 @@ def job_options(
 
 
 def overview(state: DatasetState, filters: FilterSet) -> OverviewData:
-    # 模拟响应固定返回全局数值：只证明结构与状态，不做语义聚合（契约第 9 节）。
     if not state.use_mock:
-        _require_real_impl()
+        return _real_overview(filters)
+    # 模拟响应固定返回全局数值：只证明结构与状态，不做语义聚合（契约第 9 节）。
     return OverviewData(**_data("overview.normal"))
 
 
 def regions(state: DatasetState, filters: FilterSet) -> RegionsData:
     if not state.use_mock:
-        _require_real_impl()
+        return _real_regions(filters)
     return RegionsData(items=[RegionStats(**item) for item in _data("regions.normal")["items"]])
 
 
 def profile(state: DatasetState, filters: FilterSet, job_title: str) -> JobProfileData:
     if not state.use_mock:
-        _require_real_impl()
+        return _real_profile(filters, job_title)
     payload = _data("profile.normal")
     if job_title == payload["job_title"]:
         return JobProfileData(**payload)
@@ -152,7 +463,7 @@ def profile(state: DatasetState, filters: FilterSet, job_title: str) -> JobProfi
 
 def records(state: DatasetState, filters: FilterSet, page: int, page_size: int) -> RecordsData:
     if not state.use_mock:
-        _require_real_impl()
+        return _real_records(filters, page, page_size)
     first = _data("records.page1")
     last = _data("records.last_page")
     total = first["total"]
@@ -169,7 +480,7 @@ def records(state: DatasetState, filters: FilterSet, page: int, page_size: int) 
 
 def distance(state: DatasetState, job_titles: list[str]) -> JobDistanceData:
     if not state.use_mock:
-        _require_real_impl()
+        _require_real_algorithm()
     payload = _data("distance.normal")
     fixture = payload["job_titles"]
     missing = [title for title in job_titles if title not in fixture]
@@ -205,7 +516,7 @@ def distance(state: DatasetState, job_titles: list[str]) -> JobDistanceData:
 
 def similar(state: DatasetState, city: str, limit: int) -> SimilarRegionsData:
     if not state.use_mock:
-        _require_real_impl()
+        _require_real_algorithm()
     payload = _data("similar.normal")
     known = {item["city"] for item in _data("regions.normal")["items"]}
     if city not in known:
