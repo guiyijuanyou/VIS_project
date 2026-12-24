@@ -41,29 +41,17 @@ const TOOLTIP_DEFAULTS = {
   extraCssText: 'box-shadow: 0 4px 16px rgba(32,42,53,0.12); border-radius: 4px;',
 }
 
-const LEGEND_DEFAULTS = {
-  top: 0,
-  right: 0,
-  icon: 'rect',
-  itemWidth: 8,
-  itemHeight: 8,
-  itemGap: 12,
-  textStyle: { color: '#697586', fontSize: 11 },
-}
-
 const GRID_DEFAULTS = { left: 12, right: 16, top: 36, bottom: 8, containLabel: true }
 
-/** 统一基础样式：字体、色板、提示框、图例与网格留白 */
+/** 统一基础样式：字体、色板、提示框与网格留白 */
 export function applyChartTheme(option: EChartsOption): EChartsOption {
   const tooltip = Array.isArray(option.tooltip) ? option.tooltip[0] : option.tooltip
-  const legend = Array.isArray(option.legend) ? option.legend[0] : option.legend
   return {
     color: PALETTE,
     textStyle: { color: TEXT_COLOR, fontFamily: 'inherit', fontSize: 11 },
     ...option,
     grid: { ...GRID_DEFAULTS, ...(option.grid as object | undefined) },
     tooltip: { ...TOOLTIP_DEFAULTS, ...(tooltip as object | undefined) } as EChartsOption['tooltip'],
-    legend: { ...LEGEND_DEFAULTS, ...(legend as object | undefined) } as EChartsOption['legend'],
   }
 }
 

@@ -7,6 +7,7 @@ import EvidenceView from '@/views/EvidenceView.vue'
 // 用 hash 历史，静态托管（file:// 或任意子路径）也能直接打开。
 const router = createRouter({
   history: createWebHashHistory(),
+  scrollBehavior: () => ({ top: 0 }),
   routes: [
     { path: '/', redirect: '/regions' },
     { path: '/regions', name: 'regions', component: RegionOverviewView, meta: { title: '地区总览' } },

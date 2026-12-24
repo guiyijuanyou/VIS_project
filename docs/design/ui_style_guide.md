@@ -1,6 +1,6 @@
-# UI 视觉规范落地说明（v2 重构）
+# UI 视觉规范落地说明
 
-负责人：人员三（C）。本文件记录设计规范的落地位置与取舍，代码为准，文档同步维护。
+C 维护。当前交互细节与截图见 [模拟试用记录](usability_notes.md)。
 
 ## 1. Design Tokens（唯一来源）
 
@@ -28,14 +28,14 @@
 | Sidebar | `components/Sidebar.vue` | 深色中性底、分组导航、内联线性 SVG 图标、底部数据版本与来源 |
 | Topbar | `components/Topbar.vue` | 模块位置、条件摘要、清除筛选 |
 | PageHeader | `components/PageHeader.vue` | 页面标题 + 统计口径副标题 + 右侧操作槽 |
-| FilterPanel | `components/FilterPanel.vue` | 右侧常驻分析条件；长列表用 Select 追加，已选值用可移除 Tag |
+| FilterPanel | `components/FilterPanel.vue` | 右侧常驻分析条件；地区等用原生下拉追加，职位支持按原码搜索，报价使用闭区间，已选代码可移除 |
 | MetricCard | `components/MetricCard.vue` | 指标名/数值/单位/口径四级信息，不使用彩色大字与渐变 |
 | ChartContainer | `components/ChartContainer.vue` | 统一标题、口径说明、右上元信息与内容留白 |
 | DataTable | `components/DataTable.vue` + `table-types.ts` | 表头吸顶、行高统一、数值列右对齐与等宽数字、悬停高亮、列宽不足横向滚动 |
-| Pagination | `components/Pagination.vue` | 总条数/每页/页码 + 上/下一页两级按钮 |
+| Pagination | `components/Pagination.vue` | 总条数/每页/页码 + 上/下一页与页码跳转 |
 | SearchInput | `components/SearchInput.vue` | 受控输入 + 提交按钮 |
 | Select | `components/Select.vue` | 原生 select 外观统一，一次性选择后复位 |
-| Tabs | `components/Tabs.vue` | 下划线式页内切换（职位画像三维度） |
+| Tabs | `components/Tabs.vue` | 下划线式页内切换（职位画像四维度） |
 | Tag | `components/Tag.vue` | 4px 圆角，非胶囊；状态色区分 normal/brand/positive/negative/warning |
 | Tooltip | `components/Tooltip.vue` | 补充原代码与口径，淡入、浅阴影（唯一允许的阴影使用场景之一） |
 | EmptyState / LoadingState / ErrorState | `components/{Empty,Loading,Error}State.vue` | 三态独立；StateBlock 组合三者，保持原有 `:status/:error/:empty` 接口 |
@@ -53,7 +53,7 @@
 | 6 | 表格无统一规格：部分列未右对齐、行高与表头各异、无横向滚动导致内容被裁 | `RecordTable.vue`、`RegionCompare.vue`、`DistanceMatrix.vue` | 统一 DataTable；数值列右对齐 + tabular-nums；列宽不足改为横向滚动 |
 | 7 | 指标卡无统计口径、单位混在数值里 | `OverviewCards.vue`、`JobProfile.vue` | 改用 MetricCard，口径与单位进入次级层级 |
 | 8 | 状态展示原来集中在一个 StateBlock（加载/错误/空三种视觉混在一起） | `StateBlock.vue` | 拆为 LoadingState / EmptyState / ErrorState，StateBlock 组合，接口不变 |
-| 9 | 图表色板含高饱和蓝与黄色，且坐标轴/图例样式各组件各写一套 | `charts/theme.ts` 及各图表 | 统一低饱和分类色板 + 坐标轴/图例/提示框默认样式 |
+| 9 | 图表色板含高饱和蓝与黄色，且坐标轴/图例样式各组件各写一套 | `charts/theme.ts` 及各图表 | 统一低饱和分类色板 + 坐标轴/提示框默认样式 |
 | 10 | 散点选中态用红色描边（红=负向语义，易误读） | `RegionScatter.vue` | 选中改用深色强调 + 其余点降透明度，红色不承担“选中”语义 |
 | 11 | 分页按钮与“共 N 条”分散在卡片角标 | `RecordTable.vue` | 统一 Pagination 组件 |
 
@@ -61,7 +61,7 @@
 
 ## 4. 待补充（规范未给出具体取值）
 
-- 间距基数取 4px（--space-1..8），断点取 1200 / 1024（--bp-lg / --bp-md）——工程默认值，团队可统一调整。
+- 间距基数取 4px（--space-1..8），1200px 及以下导航转为横排，960px 及以下分析条件可折叠。
 - 图标库未引入（不新增 UI 依赖），侧栏与状态图标使用内联线性 SVG（16px，stroke 1.3–1.4）。
 - 规范示例中的“较上期 +8.6%”同比信息：当前数据与接口没有时间维度，指标卡不展示变化率（见第 5 节冲突点）。
 

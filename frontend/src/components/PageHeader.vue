@@ -47,4 +47,8 @@ defineProps<{ title: string; subtitle?: string }>()
   gap: var(--space-2);
   flex: none;
 }
+@media (max-width: 600px) {
+  .page-header { flex-wrap: wrap; gap: var(--space-2); }
+  .page-header__actions:empty { display: none; }
+}
 </style>

@@ -64,4 +64,9 @@ defineProps<{ title: string; hint?: string; meta?: string }>()
   font-size: var(--text-xs);
   color: var(--color-text-muted);
 }
+@media (max-width: 600px) {
+  .chart { padding: var(--space-3); }
+  .chart__head { flex-wrap: wrap; gap: var(--space-2); }
+  .chart__meta:empty { display: none; }
+}
 </style>

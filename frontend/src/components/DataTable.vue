@@ -90,7 +90,7 @@ const props = withDefaults(
   height: 28px;
 }
 
-.dt__cell--right {
+.dt .dt__cell--right {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }

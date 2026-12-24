@@ -1,87 +1,105 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { dimensionNames, dimensions, useFilterStore, type FilterDimension } from '@/stores/filter'
+import { shortLabel } from '@/utils/format'
 import { api } from '@/api/endpoints'
-import { emptyFilters, useFilterStore, type FilterDimension } from '@/stores/filter'
-import Select from './Select.vue'
+import { useAsyncQuery } from '@/composables/useAsyncQuery'
 import Tag from './Tag.vue'
 
-/** 分析条件面板：五个代码维度，全站唯一条件源；长列表用下拉追加，短列表直接点选 */
 const store = useFilterStore()
-const regionCodes = ref<string[]>([])
-const jobCodes = ref<string[]>([])
-const optionError = ref('')
+const expanded = ref(false)
+const jobText = ref('')
+const jobs = useAsyncQuery(signal => api.jobOptions(jobText.value.trim(), 1, 20, signal))
+const jobChoices = computed(() => jobs.data.value?.items ?? [])
+watch(jobText, () => { void jobs.run() }, { immediate: true })
 
-onMounted(async () => {
-  try {
-    const [regions, jobs] = await Promise.all([api.regions(emptyFilters()), api.jobOptions('', 1, 50)])
-    regionCodes.value = regions.items.map((item) => item.region)
-    jobCodes.value = jobs.items.map((item) => item.code)
-  } catch (caught) {
-    optionError.value = caught instanceof Error ? caught.message : String(caught)
-  }
-})
-
-interface DimensionView {
-  key: FilterDimension
-  title: string
-  codes: string[]
-  /** 选项较多时只提供下拉追加，避免长列表挤占版面 */
-  compact: boolean
+function add(key: FilterDimension, code: string) {
+  if (code && !store.filters[key].includes(code)) store.toggle(key, code)
+}
+function selectCode(key: FilterDimension, event: Event) {
+  const target = event.target as HTMLSelectElement
+  add(key, target.value)
+  target.value = ''
+}
+function addJob() {
+  add('job_title', jobText.value.trim())
+  jobText.value = ''
 }
 
-const dimensions = computed<DimensionView[]>(() => [
-  { key: 'regions', title: '地区代码', codes: regionCodes.value, compact: true },
-  { key: 'industries', title: '行业代码', codes: store.industryOptions, compact: false },
-  { key: 'jobs', title: '职位代码', codes: jobCodes.value, compact: true },
-  { key: 'educations', title: '学历代码', codes: store.educationOptions, compact: false },
-  { key: 'experiences', title: '经验代码', codes: store.experienceOptions, compact: false },
-])
-
-function optionsFor(dimension: DimensionView) {
-  const selected = store.filters[dimension.key]
-  return dimension.codes.filter((code) => !selected.includes(code)).map((code) => ({ value: code, label: code }))
+const low = ref<number | ''>('')
+const high = ref<number | ''>('')
+const rangeError = computed(() => {
+  if (low.value !== '' && high.value !== '' && low.value > high.value) return '最低报价不能大于最高报价'
+  return ''
+})
+const dirty = computed(() => low.value !== (store.filters.salary_min ?? '') || high.value !== (store.filters.salary_max ?? ''))
+watch(() => store.filters, () => {
+  low.value = store.filters.salary_min ?? ''
+  high.value = store.filters.salary_max ?? ''
+  jobText.value = ''
+}, { immediate: true })
+function applyRange() {
+  if (rangeError.value) return
+  store.filters.salary_min = low.value === '' ? null : low.value
+  store.filters.salary_max = high.value === '' ? null : high.value
+}
+function clearRange() {
+  low.value = high.value = ''
+  applyRange()
 }
 </script>
 
 <template>
-  <aside class="panel filter">
+  <aside class="panel filter" aria-label="分析条件">
     <header class="filter__head">
-      <h2 class="filter__title">分析条件</h2>
-      <button class="btn btn--ghost" type="button" :disabled="store.activeCount === 0" @click="store.resetFilters()">
-        重置
+      <h2>分析条件 <span v-if="store.activeCount" class="num">{{ store.activeCount }} 项</span></h2>
+      <button class="btn btn--ghost expand" type="button" :aria-expanded="expanded" @click="expanded = !expanded">
+        {{ expanded ? '收起' : '展开筛选' }}
       </button>
+      <button class="btn btn--ghost" type="button" :disabled="!store.activeCount && !dirty && !jobText" @click="store.resetFilters()">重置</button>
     </header>
-    <p class="filter__note">同字段多值 OR，不同字段 AND；代码精确匹配且区分大小写。</p>
-
-    <div v-if="optionError" class="filter__error">{{ optionError }}</div>
-
-    <section v-for="dimension in dimensions" :key="dimension.key" class="filter__group">
-      <header class="filter__group-head">
-        <span class="filter__group-title">{{ dimension.title }}</span>
-        <span class="filter__group-count num">{{ store.filters[dimension.key].length }}</span>
-      </header>
-
-      <div v-if="store.filters[dimension.key].length" class="filter__values">
-        <Tag
-          v-for="code in store.filters[dimension.key]"
-          :key="code"
-          tone="brand"
-          removable
-          :title="code"
-          @remove="store.toggle(dimension.key, code)"
-        >
-          {{ code }}
-        </Tag>
-      </div>
-
-      <Select
-        v-if="dimension.codes.length"
-        :options="optionsFor(dimension)"
-        :placeholder="dimension.compact ? `＋ 添加${dimension.title}` : `＋ 添加${dimension.title}`"
-        @change="(value) => store.toggle(dimension.key, value)"
-      />
-      <p v-else class="filter__empty">暂无选项（等待 /api/v1/meta 与 /api/v1/regions）</p>
-    </section>
+    <div class="groups" :class="{ expanded }">
+      <p class="note">同一项可多选，满足其中之一即可。不同项须同时满足。代码区分大小写。</p>
+      <section v-for="key in dimensions" :key="key" class="group">
+        <label :for="'filter-' + key">{{ dimensionNames[key] }}代码</label>
+        <div v-if="store.filters[key].length" class="selected">
+          <Tag v-for="code in store.filters[key]" :key="code" tone="brand" removable :title="code" @remove="store.toggle(key, code)">
+            {{ shortLabel(code, 19) }}
+          </Tag>
+        </div>
+        <span v-if="store.filters[key].length >= 50" class="note">已选满 50 项，请先移除部分代码。</span>
+        <template v-else-if="key === 'job_title'">
+          <form @submit.prevent="addJob">
+            <input id="filter-job_title" v-model="jobText" class="field" list="job-choices" placeholder="输入或选择原代码" autocomplete="off" />
+            <datalist id="job-choices">
+              <option v-for="job in jobChoices" :key="job.job_title" :value="job.job_title">{{ job.label }}</option>
+            </datalist>
+            <button class="btn" type="submit" :disabled="!jobText.trim()" aria-label="添加职位">添加</button>
+          </form>
+          <button v-if="jobs.error.value" type="button" class="note" :title="jobs.error.value" @click="jobs.run()">选项加载失败，点击重试</button>
+        </template>
+        <select v-else :id="'filter-' + key" class="field" @change="selectCode(key, $event)">
+          <option value="">选择{{ dimensionNames[key] }}</option>
+          <option v-for="item in store.meta?.filter_options[key]" :key="item.value" :value="item.value" :disabled="store.filters[key].includes(item.value)">
+            {{ item.value }}{{ item.label && item.label !== item.value ? ' · ' + item.label : '' }}
+          </option>
+        </select>
+      </section>
+      <section class="group">
+        <div class="filter__head">
+          <strong>报价中点（K）</strong>
+          <button v-if="dirty || low !== '' || high !== ''" class="clear" type="button" @click="clearRange">清空范围</button>
+        </div>
+        <form @submit.prevent="applyRange">
+          <input v-model.number="low" class="field" type="number" min="0" step="any" placeholder="最低" aria-label="最低报价" />
+          <span>–</span>
+          <input v-model.number="high" class="field" type="number" min="0" step="any" placeholder="最高" aria-label="最高报价" />
+          <button class="btn" type="submit" :disabled="!dirty || !!rangeError">应用</button>
+        </form>
+        <p v-if="rangeError" role="alert">{{ rangeError }}，未应用。</p>
+        <p v-else class="note">{{ dirty ? '范围尚未应用。' : '包含边界，设置后仅保留有效报价。' }}</p>
+      </section>
+    </div>
   </aside>
 </template>
 
@@ -92,75 +110,28 @@ function optionsFor(dimension: DimensionView) {
   padding: var(--space-4);
   max-height: calc(100vh - var(--topbar-height) - var(--space-6));
   overflow-y: auto;
+  font-size: var(--text-sm);
 }
-
-.filter__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.filter__title {
-  font-size: var(--text-md);
-  font-weight: var(--weight-semibold);
-}
-
-.filter__note {
-  margin-top: var(--space-1);
-  padding-bottom: var(--space-3);
-  border-bottom: var(--border-width) solid var(--color-border);
-  font-size: var(--text-xs);
-  color: var(--color-text-secondary);
-}
-
-.filter__error {
-  margin-top: var(--space-3);
-  padding: var(--space-2);
-  border: var(--border-width) solid #ecd3cf;
-  border-radius: var(--radius-sm);
-  background: var(--color-negative-soft);
-  color: var(--color-negative);
-  font-size: var(--text-xs);
-}
-
-.filter__group {
-  padding: var(--space-3) 0;
-  border-bottom: var(--border-width) solid var(--color-border);
-}
-
-.filter__group:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.filter__group-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-2);
-}
-
-.filter__group-title {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-  color: var(--color-text);
-}
-
-.filter__group-count {
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
-}
-
-.filter__values {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin-bottom: var(--space-2);
-}
-
-.filter__empty {
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
+.filter__head, form { display: flex; align-items: center; gap: var(--space-1); }
+.filter__head { justify-content: space-between; }
+h2 { font-size: var(--text-md); }
+h2 span { font-size: var(--text-xs); color: var(--color-brand); }
+.groups { display: grid; gap: var(--space-3); margin-top: var(--space-2); }
+.note { color: var(--color-text-secondary); font-size: var(--text-xs); }
+.group { display: grid; min-width: 0; gap: 6px; }
+.group label { font-weight: var(--weight-semibold); }
+.group:last-child { padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+.selected { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.field { width: 100%; }
+.btn { flex: none; padding: 0 var(--space-2); }
+.clear, button.note { border: 0; background: none; font-size: var(--text-xs); color: var(--color-brand); }
+[role="alert"] { color: var(--color-negative); }
+.expand { display: none; }
+@media (max-width: 960px) {
+  .filter { position: static; max-height: none; padding: var(--space-2) var(--space-3); }
+  .groups { display: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); align-items: start; }
+  .groups.expanded { display: grid; }
+  .groups > .note { grid-column: 1 / -1; }
+  .expand { display: inline-flex; margin-left: auto; }
 }
 </style>

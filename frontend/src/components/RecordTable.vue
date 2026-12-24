@@ -1,87 +1,129 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { api } from '@/api/endpoints'
+import type { RecordItem } from '@/api/types'
 import { useAsyncQuery } from '@/composables/useAsyncQuery'
 import { useFilterStore } from '@/stores/filter'
-import { formatCount, salaryStatusLabel } from '@/utils/format'
+import { salaryStatusLabel, shortLabel } from '@/utils/format'
 import StateBlock from './StateBlock.vue'
+import EmptyState from './EmptyState.vue'
 import DataTable from './DataTable.vue'
 import type { DataTableColumn } from './table-types'
 import Pagination from './Pagination.vue'
 import Tag from './Tag.vue'
 
-/** C05：分页明细与来源证据；解析状态原样展示，不把不可用报价显示成 0 */
 const store = useFilterStore()
 const page = ref(1)
 const pageSize = 20
-
-const query = useAsyncQuery((signal) => api.records(store.filters, page.value, pageSize, signal))
-
-watch(() => store.queryKey, () => {
-  page.value = 1
-  void query.run()
-}, { immediate: true })
-
-const total = computed(() => query.data.value?.total ?? 0)
-const maxPage = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
-const rows = computed(() => query.data.value?.items ?? [])
-
-const columns: DataTableColumn[] = [
-  { key: 'sourceRow', label: '来源行号', align: 'right', width: '76px' },
-  { key: 'recordId', label: 'record_id', width: '112px' },
-  { key: 'jobTitle', label: 'job_title', width: '84px' },
-  { key: 'city', label: 'city', width: '72px' },
-  { key: 'companyType', label: 'company_type', width: '104px' },
-  { key: 'education', label: 'education', width: '80px' },
-  { key: 'experience', label: 'experience', width: '84px' },
-  { key: 'salary', label: 'salary（原串）', width: '112px' },
-  { key: 'mid', label: '生效区间', width: '156px' },
-  { key: 'status', label: '解析状态', width: '96px' },
-  { key: 'duplicate', label: '重复', width: '72px' },
-]
+const query = useAsyncQuery(signal => api.records(store.filters, page.value, pageSize, signal))
+const response = query.data
+const details = ref<HTMLDialogElement>()
+const selected = ref<RecordItem>()
+const maxPage = computed(() => Math.max(1, Math.ceil((response.value?.total ?? 0) / pageSize)))
 
 function go(next: number) {
+  selected.value = undefined
+  details.value?.close()
   page.value = next
   void query.run()
+}
+watch(() => store.queryKey, () => go(1), { immediate: true })
+
+const columns: DataTableColumn[] = [
+  { key: 'source_row', label: '来源行号', align: 'right' },
+  { key: 'job_title', label: '职位' },
+  { key: 'city', label: '地区' },
+  { key: 'salary_raw', label: '报价原串' },
+  { key: 'salary_mid', label: '中点', align: 'right' },
+  { key: 'salary_status', label: '解析状态' },
+  { key: 'company_type', label: '行业' },
+  { key: 'education', label: '学历' },
+  { key: 'experience', label: '经验' },
+  { key: 'is_extra_duplicate', label: '额外重复' },
+]
+const labels = {
+  record_id: '记录 ID', source_row: '来源行号', job_title: '职位', city: '地区',
+  company: '企业', company_type: '行业', education: '学历', experience: '经验',
+  salary_raw: '报价原串', salary_status: '解析状态', salary_unit: '单位',
+  salary_lower: '下界', salary_upper: '上界', salary_mid: '中点', pay_months: '计薪月数',
+  is_extra_duplicate: '额外重复',
+} satisfies Record<keyof RecordItem, string>
+function inspect(row: RecordItem) {
+  selected.value = row
+  details.value?.showModal()
 }
 </script>
 
 <template>
-  <div>
-    <StateBlock :status="query.status.value" :error="query.error.value" :empty="rows.length === 0" empty-text="当前条件下没有明细记录，请放宽筛选条件或重置。">
-      <DataTable :columns="columns" :rows="rows" :row-key="(row) => row.recordId">
+  <StateBlock :status="query.status.value" :error="query.error.value" @retry="query.run">
+    <template v-if="response">
+      <Pagination :page="response.page" :page-size="response.page_size" :total="response.total" :max-page="maxPage" @change="go" />
+      <DataTable v-if="response.items.length" class="records" :columns="columns" :rows="response.items" :row-key="row => row.record_id">
         <template #cell="{ row, column }">
-          <template v-if="column.key === 'sourceRow'">{{ row.sourceRow }}</template>
-          <template v-else-if="column.key === 'recordId'"><span class="mono">{{ row.recordId }}</span></template>
-          <template v-else-if="column.key === 'jobTitle'"><span class="mono">{{ row.jobTitle }}</span></template>
-          <template v-else-if="column.key === 'city'"><span class="mono">{{ row.city }}</span></template>
-          <template v-else-if="column.key === 'companyType'"><span class="mono">{{ row.companyType }}</span></template>
-          <template v-else-if="column.key === 'education'"><span class="mono">{{ row.education }}</span></template>
-          <template v-else-if="column.key === 'experience'"><span class="mono">{{ row.experience }}</span></template>
-          <template v-else-if="column.key === 'salary'"><span class="mono">{{ row.salary }}</span></template>
-          <template v-else-if="column.key === 'mid'">
-            <span v-if="row.salaryMid === null" class="text-muted">—（{{ salaryStatusLabel(row.salaryStatus) }}）</span>
-            <span v-else class="num">{{ row.salaryLower }}～{{ row.salaryUpper }}（中点 {{ row.salaryMid }}）</span>
+          <button v-if="column.key === 'source_row'" class="row-link num" type="button"
+            :aria-label="'查看来源行 ' + row.source_row" @click="inspect(row)">{{ row.source_row }}</button>
+          <span v-else-if="column.key === 'job_title'" class="mono" :title="row.job_title">{{ row.job_title ? shortLabel(row.job_title, 12) : '—' }}</span>
+          <template v-else-if="column.key === 'salary_mid'">
+            {{ row.salary_mid == null ? '—' : row.salary_mid + ' ' + row.salary_unit }}
           </template>
-          <template v-else-if="column.key === 'status'">
-            <Tag :tone="row.salaryStatus === 'ok' ? 'positive' : row.salaryStatus === 'invalid' ? 'warning' : 'negative'">
-              {{ salaryStatusLabel(row.salaryStatus) }}
-            </Tag>
-          </template>
-          <template v-else>
-            <Tag v-if="row.isExtraDuplicate" tone="neutral">额外重复</Tag>
-            <span v-else class="text-muted">—</span>
-          </template>
+          <Tag v-else-if="column.key === 'salary_status'" :tone="row.salary_status === 'valid_range' ? 'positive' : 'warning'" :title="row.salary_status">
+            {{ salaryStatusLabel(row.salary_status) }}
+          </Tag>
+          <template v-else-if="column.key === 'is_extra_duplicate'">{{ row.is_extra_duplicate ? '是' : '否' }}</template>
+          <template v-else>{{ row[column.key] ?? '—' }}</template>
         </template>
       </DataTable>
+      <EmptyState v-else-if="response.total" title="本页没有明细" hint="可跳转到其他页，符合条件的记录总数不变。" />
+      <EmptyState v-else title="没有匹配的来源记录" hint="请放宽条件或清除筛选。" />
+    </template>
+  </StateBlock>
 
-      <Pagination :page="page" :page-size="pageSize" :total="total" :max-page="maxPage" @change="go" class="record__pagination" />
-    </StateBlock>
-  </div>
+  <dialog ref="details" aria-labelledby="record-heading" @close="selected = undefined">
+    <header>
+      <h2 id="record-heading">来源行 {{ selected?.source_row }} · {{ store.dataVersion }}</h2>
+      <button class="btn" type="button" autofocus @click="details?.close()">关闭</button>
+    </header>
+    <p class="chart-note">{{ store.summary }} · 空值以 — 表示</p>
+    <dl v-if="selected">
+      <div v-for="(label, key) in labels" :key="key">
+        <dt>{{ label }}</dt>
+        <dd class="mono">
+          <template v-if="key === 'is_extra_duplicate'">{{ selected[key] ? '是' : '否' }}</template>
+          <template v-else-if="key === 'salary_status'">{{ salaryStatusLabel(selected[key]) }} · {{ selected[key] }}</template>
+          <template v-else>{{ selected[key] ?? '—' }}</template>
+        </dd>
+      </div>
+    </dl>
+  </dialog>
 </template>
 
 <style scoped>
-.record__pagination {
-  margin-top: var(--space-3);
+.records { margin-top: var(--space-3); max-height: calc(13 * var(--row-height) + 1px); }
+.row-link {
+  border: none;
+  color: var(--color-brand);
+  background: transparent;
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-width: 40px;
+  padding: 6px 0;
+  text-align: right;
 }
+dialog {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  color: var(--color-text);
+  width: min(94vw, 610px);
+  max-height: 86vh;
+  padding: var(--space-5);
+  overflow-wrap: anywhere;
+}
+dialog::backdrop { background: rgba(29, 53, 74, .38); }
+header { display: flex; gap: var(--space-2); justify-content: space-between; align-items: center; }
+h2 { font-size: var(--text-lg); }
+dl { margin-bottom: 0; }
+dl > div { display: grid; grid-template-columns: 80px 1fr; padding: 6px; border-top: 1px solid var(--color-border); }
+dt { font-size: var(--text-sm); color: var(--color-text-secondary); }
+dd { margin: 0; white-space: pre-wrap; }
 </style>

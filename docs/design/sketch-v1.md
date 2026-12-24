@@ -1,7 +1,6 @@
 # 三页草图 v1（C01）
 
-负责人：人员三（C）。状态：v1 骨架已落到代码（frontend/src），本文件记录画图时的判断依据。
-配套：`interaction_flow.md`（点击路线）、`request_contract_notes.md`（对接口的待确认假设）。
+> 历史草图，保留冻结契约前的方案供对照。实际字段、分布、报价和选择规则以 [v1 对接说明](request_contract_notes.md) 和 [当前交互说明](interaction_flow.md) 为准。
 
 标注要求（每个图都要写清）：研究问题 / 输入字段 / 图形编码 / 点击后改变什么 / 哪里看明细。
 

@@ -6,7 +6,7 @@
  *
  * 待补充项（规范未给出具体数值，此处取工程默认值，团队可统一调整）：
  *   - 间距以 4px 为基数（--space-*）
- *   - 断点 1200 / 1024（--bp-*），无图标库：侧栏图标使用内联线性 SVG
+ *   - 断点 1200 / 960（--bp-*），无图标库：侧栏图标使用内联线性 SVG
  */
 :root {
   /* ===== 色彩：中性灰基底 + 深海军蓝强调 ===== */
@@ -26,17 +26,18 @@
   --color-negative: #c45b52;
   --color-negative-soft: #f7ece9;
   --color-warning: #c28a3c;
+  --color-warning-text: #86551a;
   --color-warning-soft: #f7f0e4;
 
   /* ===== 字体 ===== */
   --font-sans: "Inter", "Microsoft YaHei", "Noto Sans SC", "PingFang SC", Arial, "Helvetica Neue", sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
-  --text-xs: 11px;
-  --text-sm: 12px;
-  --text-base: 13px;
-  --text-md: 14px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
   --text-lg: 16px;
-  --text-xl: 20px;
+  --text-xl: 22px;
   --text-2xl: 24px;
   --weight-normal: 400;
   --weight-medium: 500;
@@ -67,13 +68,13 @@
   --sidebar-width: 208px;
   --rail-width: 264px;
   --content-max: 1440px;
-  --control-height: 28px;
-  --row-height: 34px;
+  --control-height: 32px;
+  --row-height: 36px;
   --topbar-height: 52px;
 
   /* ===== 断点（媒体查询无法使用 CSS 变量，数值在此登记供统一引用） ===== */
   --bp-lg: 1200px;
-  --bp-md: 1024px;
+  --bp-md: 960px;
 
   /* ===== 过渡：只用于状态反馈，不做装饰性动画 ===== */
   --transition-fast: 120ms ease;

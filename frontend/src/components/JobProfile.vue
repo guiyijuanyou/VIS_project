@@ -1,144 +1,98 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import type { JobProfileResponse } from '@/api/types'
 import { formatCount, formatNumber, formatPercent } from '@/utils/format'
 import MetricCard from './MetricCard.vue'
 import Tabs from './Tabs.vue'
-import Tooltip from './Tooltip.vue'
 import EmptyState from './EmptyState.vue'
+import SalaryBox from './SalaryBox.vue'
 
-/**
- * C04：职位画像。三个维度共享同一分母（该职位在当前筛选下的记录数），
- * 占比与样本数并列显示，避免只看到百分比而不知道分母。
- */
-const props = defineProps<{ profile: JobProfileResponse }>()
-
-const dimensionItems = [
-  { key: 'industry', label: '行业（company_type）' },
-  { key: 'education', label: '学历代码' },
-  { key: 'experience', label: '经验代码' },
+const props = defineProps<{ profile: JobProfileResponse; threshold: number }>()
+type Dimension = keyof JobProfileResponse['distributions']
+const dimension = defineModel<Dimension>({ required: true })
+const dimensions = [
+  { key: 'company_type', label: '行业' },
+  { key: 'city', label: '地区' },
+  { key: 'education', label: '学历' },
+  { key: 'experience', label: '经验' },
 ]
 
-const activeDimension = ref<'industry' | 'education' | 'experience'>('industry')
-
-const activeItems = computed(() => props.profile.categories.find((group) => group.dimension === activeDimension.value)?.items ?? [])
-const maxShare = computed(() => activeItems.value.reduce((max, item) => Math.max(max, item.share), 0) || 1)
-
-interface MetricDatum {
-  label: string
-  value: string
-  unit?: string
-  caption?: string
-  tone?: 'default' | 'positive' | 'negative' | 'warning'
-}
-
-const stats = computed<MetricDatum[]>(() => {
-  const profile = props.profile
-  const salary = profile.salary
-  return [
-    { label: '焦点职位', value: profile.job, caption: 'job_title 代码' },
-    { label: '记录数（分母）', value: formatCount(profile.recordCount), caption: '当前条件下该职位记录数' },
-    { label: '企业数', value: formatCount(profile.companyCount), caption: '去重企业代码' },
-    { label: '覆盖地区数', value: formatCount(profile.regionCount), caption: '去重地区代码' },
-    { label: '有效报价样本', value: formatCount(profile.salaryValidCount), caption: 'salary_status = ok' },
-    {
-      label: '报价中点 P50 / P25～P75',
-      value: salary ? `${formatNumber(salary.p50)} / ${formatNumber(salary.p25)}～${formatNumber(salary.p75)}` : '不可用',
-      unit: salary ? salary.unit : undefined,
-      caption: salary ? `有效样本 ${formatCount(salary.sampleCount)}` : '当前条件无有效报价',
-      tone: salary ? 'default' : 'warning',
-    },
-  ]
-})
+const distribution = computed(() => props.profile.distributions[dimension.value])
+const valid = computed(() => props.profile.salary?.valid_count ?? 0)
+const median = computed(() => valid.value ? props.profile.salary?.median : null)
 </script>
 
 <template>
-  <div>
-    <div class="profile__stats">
-      <MetricCard
-        v-for="stat in stats"
-        :key="stat.label"
-        :label="stat.label"
-        :value="stat.value"
-        :unit="stat.unit"
-        :caption="stat.caption"
-        :tone="stat.tone"
-      />
-    </div>
-
-    <div class="profile__controls">
-      <Tabs :items="dimensionItems" :model-value="activeDimension" @update:model-value="(value) => (activeDimension = value as 'industry' | 'education' | 'experience')" />
-      <span class="profile__scale num">分母：{{ formatCount(profile.recordCount) }} 条记录</span>
-    </div>
-
-    <ul v-if="activeItems.length" class="profile__bars">
-      <li v-for="item in activeItems" :key="item.code" class="profile__row">
-        <Tooltip :text="`原代码 ${item.code} · ${formatCount(item.count)} 条`">
-          <span class="profile__code mono">{{ item.label }}</span>
-        </Tooltip>
-        <div class="profile__bar">
-          <div class="profile__fill" :style="{ width: `${(item.share / maxShare) * 100}%` }"></div>
-        </div>
-        <span class="profile__value num">{{ formatPercent(item.share) }}</span>
-        <span class="profile__count num">{{ formatCount(item.count) }} 条</span>
-      </li>
-    </ul>
-    <EmptyState v-else title="没有类别分布数据" hint="该职位在当前条件下没有可用的类别记录。" />
+  <div class="profile__stats">
+    <MetricCard label="发布记录数" :value="formatCount(profile.total_records)" unit="条" />
+    <MetricCard label="有效报价样本" :value="formatCount(valid)" unit="条" />
+    <MetricCard label="报价中点中位数" :value="median == null ? '无有效报价' : formatNumber(median)" :unit="median == null ? undefined : 'K'" />
   </div>
+
+  <div class="profile__controls">
+    <Tabs :items="dimensions" :model-value="dimension" @update:model-value="dimension = $event as Dimension" />
+    <span class="num">{{ distribution.items.length }} 类 · 分母 {{ formatCount(distribution.denominator) }} 条，含未知类别</span>
+  </div>
+  <ul v-if="distribution.items.length" :key="dimension" class="profile__bars scroll-area">
+    <li v-for="item in distribution.items" :key="item.value ?? 0" class="profile__row num">
+      <span class="mono">{{ item.value ?? '未知' }}</span>
+      <div class="profile__bar">
+        <div class="profile__fill" :style="{ width: `${item.share * 100}%` }"></div>
+      </div>
+      <span :title="String(item.share)">{{ item.share > 0 && item.share < 0.001 ? '<0.1%' : formatPercent(item.share) }}</span>
+      <span>{{ formatCount(item.count) }} 条</span>
+    </li>
+  </ul>
+  <EmptyState v-else title="没有类别分布数据" hint="当前维度未返回类别明细。" />
+  <SalaryBox :salary="profile.salary" :threshold="threshold" />
 </template>
 
 <style scoped>
 .profile__stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
   gap: var(--space-2);
-  margin-bottom: var(--space-4);
 }
 
 .profile__controls {
   display: flex;
-  align-items: flex-end;
+  align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-3);
-}
-
-.profile__scale {
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
-  padding-bottom: var(--space-2);
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
 }
 
 .profile__bars {
+  max-height: calc(8 * var(--control-height));
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
 }
 
 .profile__row {
   display: grid;
-  grid-template-columns: 96px minmax(120px, 1fr) 60px 72px;
+  grid-template-columns: min(28%, 128px) 1fr 4.5em 6.5em;
+  gap: var(--space-2);
   align-items: center;
-  gap: var(--space-3);
-  font-size: var(--text-xs);
+  min-height: var(--control-height);
+  font-size: var(--text-sm);
+  text-align: right;
 }
 
 .profile__row:hover {
   background: var(--color-bg);
 }
 
-.profile__code {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--color-text-secondary);
+.profile__row .mono {
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
 .profile__bar {
-  height: 8px;
+  height: 9px;
   background: var(--color-surface-alt);
   border-radius: var(--radius-sm);
   overflow: hidden;
@@ -147,15 +101,5 @@ const stats = computed<MetricDatum[]>(() => {
 .profile__fill {
   height: 100%;
   background: var(--color-brand);
-}
-
-.profile__value {
-  text-align: right;
-  color: var(--color-text);
-}
-
-.profile__count {
-  text-align: right;
-  color: var(--color-text-muted);
 }
 </style>

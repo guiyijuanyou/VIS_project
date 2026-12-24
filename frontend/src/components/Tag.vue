@@ -10,7 +10,7 @@ const emit = defineEmits<{ (e: 'remove'): void }>()
 <template>
   <span class="tag" :class="[`tag--${tone}`, { 'tag--active': active }]" :title="title">
     <slot />
-    <button v-if="removable" class="tag__remove" type="button" aria-label="移除" @click.stop="emit('remove')">×</button>
+    <button v-if="removable" class="tag__remove" type="button" :aria-label="title ? '移除 ' + title.replace(/^移除 /, '') : '移除'" @click.stop="emit('remove')">×</button>
   </span>
 </template>
 
@@ -51,7 +51,7 @@ const emit = defineEmits<{ (e: 'remove'): void }>()
 .tag--warning {
   border-color: #e8d9bf;
   background: var(--color-warning-soft);
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 
 .tag--active {
