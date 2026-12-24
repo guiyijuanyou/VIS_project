@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { EChartsOption } from 'echarts'
 import type { RegionStats } from '@/api/types'
 import { axisStyle, AXIS_COLOR, BRAND, TEXT_COLOR, WARNING_POINT } from '@/charts/theme'
@@ -17,12 +17,37 @@ const points = computed(() => props.items.flatMap(row =>
 ))
 const unavailable = computed(() => props.items.filter(row => row.salary?.median == null))
 
+// 只调整坐标轴，保留原始数据、纵轴、点大小和筛选统计。选中地区最后绘制。
+const ordered = computed(() => [...points.value].sort((a, b) =>
+  Number(props.selected.includes(a.row.city)) - Number(props.selected.includes(b.row.city))))
+const maximum = computed(() => Math.max(1, ...points.value.map(p => p.row.total_records)))
+const start = ref(0)
+const limit = ref(maximum.value)
+function setRange(low: number, high: number) {
+  start.value = low
+  limit.value = high
+}
+function editBound(event: Event, lower: boolean) {
+  const input = event.target as HTMLInputElement
+  const value = Math.round(input.valueAsNumber)
+  if (Number.isFinite(value)) {
+    if (lower) start.value = Math.max(0, Math.min(value, limit.value - 1))
+    else limit.value = Math.min(maximum.value, Math.max(value, start.value + 1))
+  }
+  input.value = String(lower ? start.value : limit.value)
+}
+watch(() => props.items, () => setRange(0, maximum.value))
+const zoomed = computed(() => start.value > 0 || limit.value < maximum.value)
+const visible = computed(() => ordered.value.filter(p => p.row.total_records >= start.value && p.row.total_records <= limit.value))
+// 全量数据中 357 个地区的发布量不超过 600 条。筛选后如范围更小，聚焦左半区。
+const focusLimit = computed(() => Math.min(600, Math.ceil(maximum.value / 2)))
+
 function option(): EChartsOption | null {
   if (!points.value.length) return null
   const maxCount = Math.max(1, ...points.value.map(({ row }) => row.salary_valid_count))
   // 只在未选中时标注发布量居前、报价较高的地区，避免把小样本纳入排名。
-  const eligible = points.value.filter(({ row }) => !row.small_sample)
-  const highlighted = points.value.some(({ row }) => props.selected.includes(row.city))
+  const eligible = visible.value.filter(({ row }) => !row.small_sample)
+  const highlighted = visible.value.some(({ row }) => props.selected.includes(row.city))
   const labels = new Set(highlighted ? props.selected : eligible.slice(0, 2).map(({ row }) => row.city))
   if (!highlighted && eligible.length) {
     const highest = eligible.reduce((best, point) => point.median > best.median ? point : best)
@@ -37,7 +62,7 @@ function option(): EChartsOption | null {
       renderMode: 'richText',
       confine: true,
       formatter: (params) => {
-        const { row, median } = points.value[(Array.isArray(params) ? params[0] : params).dataIndex]
+        const { row, median } = ordered.value[(Array.isArray(params) ? params[0] : params).dataIndex]
         return [
           `${row.city}${row.small_sample ? ' · 小样本' : ''}`,
           `发布记录  ${formatCount(row.total_records)}`,
@@ -49,7 +74,7 @@ function option(): EChartsOption | null {
     },
     xAxis: {
       ...axisStyle(), type: 'value', name: '发布记录（条）', nameLocation: 'middle', nameGap: 38,
-      minInterval: 1, splitNumber: 6, boundaryGap: [0, '5%'],
+      min: start.value, max: zoomed.value ? limit.value : undefined, minInterval: 1, splitNumber: 6, boundaryGap: [0, '5%'],
       splitLine: { show: false },
       axisLabel: { ...axisStyle().axisLabel, formatter: (n: number) => formatCount(n), hideOverlap: true },
     },
@@ -60,7 +85,7 @@ function option(): EChartsOption | null {
       splitLine: { lineStyle: { ...axisStyle().splitLine.lineStyle, type: 'solid' } },
     },
     series: [{
-      type: 'scatter',
+      type: 'scatter', clip: true,
       labelLayout: { hideOverlap: true },
       // 使用概览返回的全部有效样本中位数，不对各地区的中位数取平均。
       markLine: baseline == null || points.value.length < 2 ? undefined : {
@@ -70,7 +95,7 @@ function option(): EChartsOption | null {
         label: { show: false },
         data: [{ yAxis: baseline }],
       },
-      data: points.value.map(({ row, median }) => {
+      data: ordered.value.map(({ row, median }) => {
         const selected = props.selected.includes(row.city)
         return {
           name: row.city,
@@ -107,7 +132,7 @@ function selectNearest(event: MouseEvent) {
   const bounds = container.value.getBoundingClientRect()
   let closest = ''
   let radius = 18
-  for (const { row, median } of points.value) {
+  for (const { row, median } of visible.value) {
     const position = instance.convertToPixel({ gridIndex: 0 }, [row.total_records, median])
     if (!Array.isArray(position)) continue
     const distance = Math.hypot(event.clientX - bounds.left - position[0], event.clientY - bounds.top - position[1])
@@ -134,6 +159,22 @@ function selectNearest(event: MouseEvent) {
     />
   </div>
   <EmptyState v-else title="这些地区均无有效报价" hint="仍可按地区比较发布记录和企业数。" />
+  <div v-if="points.length > 1 && maximum > 1" class="zoom num">
+    <div class="bounds">
+      横轴
+      <input class="field" type="number" min="0" :max="limit - 1" :value="start"
+        aria-label="发布量下限" @change="editBound($event, true)" @keydown.enter="editBound($event, true)" />
+      ～
+      <input class="field" type="number" :min="start + 1" :max="maximum" :value="limit"
+        aria-label="发布量上限" @change="editBound($event, false)" @keydown.enter="editBound($event, false)" />
+      条
+    </div>
+    <input v-model.number="limit" type="range" :min="start + 1" :max="maximum" step="1"
+      aria-label="发布量横轴上限" :aria-valuetext="formatCount(limit) + ' 条'" />
+    <button class="btn" type="button" @click="setRange(0, focusLimit)">放大 0～{{ focusLimit }} 条</button>
+    <button class="btn" type="button" :disabled="!zoomed" @click="setRange(0, maximum)">复位横轴</button>
+    <span aria-live="polite">可见 {{ visible.length }} / {{ points.length }} 个地区，缩放不改变统计</span>
+  </div>
   <div v-if="unavailable.length" class="unavailable">
     <span>无有效报价（{{ unavailable.length }} 个地区）</span>
     <div class="unavailable__list scroll-area">
@@ -177,6 +218,22 @@ function selectNearest(event: MouseEvent) {
   width: 100%;
   height: clamp(285px, 38vh, 410px);
 }
+
+.zoom, .bounds {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.zoom {
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.bounds input { width: 5.8rem; padding: 0 5px; }
+.zoom input[type="range"] { min-width: 84px; flex: 1; accent-color: var(--color-brand); cursor: pointer; }
 
 .unavailable,
 .unavailable__list {

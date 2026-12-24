@@ -13,11 +13,17 @@
 | C3 可用性 | 浏览器自测，保存 3 张旧版和 5 张新版截图，附 3 个试用任务和问题对照 | 尚未收集同学反馈，不以浏览器用例代替真人试用 |
 | C4 交付 | 模拟和后端请求两种配置构建通过，附单文件离线版、操作说明、回归脚本及彩排稿 | A 确认数值后再整理真实截图和录屏，本包无正式演示视频 |
 
+## 图表复核更新
+
+模拟报价参考值按全量 1,711 条有效 K 报价中点线性插值得到，P05 为 7 K，P95 为 19.5 K。J001 与 J002 的报价分量为 0.08，总距离显示 0.1051。真实模式沿用接口返回值。
+
+地区图支持横轴范围输入、上限滑动和一键复位。使用 clean-v1 统计结果离线回放时，全量 371 个地区，0～600 条可见 357 个，290～305 条可见 290 个。复位后恢复 371 个。此项只验证图表交互。
+
 ## 版本与校验
 
 - 首版交接分支 `feat/ui-v1-handoff` 在 `dadef48` 合入 `main`。本轮在主线上更新三页排版、点图和窄屏表格。当前界面见[样式指南](ui_style_guide.md)，可在仓库根目录运行 `git log -1 --format=%H -- frontend/src` 核对前端提交。
 - 接口 schema `1.0`。前端模拟和后端固定样例的数据与算法版本均为 `mock-v1`，两套模拟的数值不同。H1 仅核对 `clean-v1` 样例，未加载全量或真实算法。
-- [前端运行及测试](../../frontend/README.md) · [v1 对接说明](request_contract_notes.md) · [截图 SHA-256](screenshots/SHA256SUMS)。离线文件本次 SHA-256 为 `8a67c29fdc44481e94a33f3f901f2acb83c842f41bc1b3af1fd7a02df94be845`。可用 `Get-FileHash -Algorithm SHA256 -LiteralPath .\模拟试用.html` 核实本次导出，重新生成后以新产物为准。
+- [前端运行及测试](../../frontend/README.md) · [v1 对接说明](request_contract_notes.md) · [截图 SHA-256](screenshots/SHA256SUMS)。离线文件本次 SHA-256 为 `b1e27e8a93a043e96161c478f09ff96ca74c2ffd33ccd2b7915c828fc7dcfabb`。可用 `Get-FileHash -Algorithm SHA256 -LiteralPath .\模拟试用.html` 核实本次导出，重新生成后以新产物为准。
 
 ## H1 样例核对
 

@@ -81,17 +81,25 @@ function groupBy(rows: RecordItem[], key: 'city' | 'job_title') {
   return groups
 }
 
+function validQuotes(rows: RecordItem[]) {
+  return rows.flatMap(row =>
+    row.salary_status === 'valid_range' && row.salary_unit === 'K' && row.salary_mid != null
+      ? [row.salary_mid] : [],
+  ).sort((a, b) => a - b)
+}
+
+function quantile(values: number[], q: number) {
+  const position = (values.length - 1) * q
+  const index = Math.floor(position)
+  return values[index] + (position - index) * (values[Math.ceil(position)] - values[index])
+}
+
 function salaryStats(rows: RecordItem[]) {
-  const values = rows.map(row => row.salary_mid).filter((n): n is number => n !== null).sort((a, b) => a - b)
-  function quantile(q: number) {
-    const position = (values.length - 1) * q
-    const index = Math.floor(position)
-    return values[index] + (position - index) * (values[Math.ceil(position)] - values[index])
-  }
+  const values = validQuotes(rows)
   return {
     salary_valid_count: values.length,
     salary: values.length ? {
-      min: values[0], q1: quantile(0.25), median: quantile(0.5), q3: quantile(0.75), max: values[values.length - 1],
+      min: values[0], q1: quantile(values, 0.25), median: quantile(values, 0.5), q3: quantile(values, 0.75), max: values[values.length - 1],
     } : null,
   }
 }
@@ -119,13 +127,13 @@ function profile(rows: RecordItem[], job_title: string) {
   }
 }
 
-// 两个模拟基线只取完整记录。固定全部候选的报价参考范围，切换比较对象不会改变已有职位对。
+// 两个模拟基线只取完整记录。用全表有效报价固定参考范围，切换比较对象不会改变已有职位对。
 const byCity = groupBy(records, 'city')
 const byJob = groupBy(records, 'job_title')
 const candidates = new Map(metadata.distance_candidates.map(({ value }) => [value, profile(byJob.get(value)!, value)]))
-const medians = [...candidates.values()].map(p => p.salary!.median)
-const lower = Math.min(...medians)
-const upper = Math.max(...medians)
+const globalQuotes = validQuotes(records)
+const lower = globalQuotes.length ? quantile(globalQuotes, 0.05) : 0
+const upper = globalQuotes.length ? quantile(globalQuotes, 0.95) : 0
 
 function tv(a: ReturnType<typeof distribution>, b: ReturnType<typeof distribution>) {
   const diff = new Map(a.items.map(item => [item.value, item.share]))
@@ -136,7 +144,7 @@ function tv(a: ReturnType<typeof distribution>, b: ReturnType<typeof distributio
 function distance(job_titles: string[]): JobDistanceResponse {
   check(job_titles.length >= 2 && job_titles.length <= 4, '请选择 2～4 个不同的职位')
   if (job_titles.some(code => !candidates.has(code))) throw new Error('NOT_FOUND · 职位不在全局候选集中')
-  if (lower === upper) throw new Error('DATA_NOT_READY · 模拟报价参考范围为零')
+  if (!(upper > lower)) throw new Error('DATA_NOT_READY · 模拟报价参考范围为零')
   const matrix = job_titles.map(() => job_titles.map(() => 0))
   const components = []
   for (const [i, left] of job_titles.entries()) {
@@ -150,7 +158,7 @@ function distance(job_titles: string[]): JobDistanceResponse {
         region: tv(a.distributions.city, b.distributions.city),
         education: tv(a.distributions.education, b.distributions.education),
         experience: tv(a.distributions.experience, b.distributions.experience),
-        salary: Math.abs(a.salary!.median - b.salary!.median) / (upper - lower),
+        salary: Math.min(1, Math.abs(a.salary!.median - b.salary!.median) / (upper - lower)),
       }
       const total = Object.values(parts).reduce((sum, v) => sum + v, 0) / 5
       components.push({ left, right, ...parts, total })

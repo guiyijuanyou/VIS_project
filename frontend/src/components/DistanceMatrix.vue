@@ -10,7 +10,7 @@ const dimensions = [
   ['region', '地区结构'],
   ['education', '学历结构'],
   ['experience', '经验结构'],
-  ['salary', '报价中位数'],
+  ['salary', '报价中位数差（归一化）'],
 ] as const
 
 const labels = computed(() => props.data.job_titles.map(code =>
@@ -97,10 +97,13 @@ function cellStyle(value: number | null) {
     </div>
   </div>
   <p class="chart-note method">
+    行业、地区、学历和经验各用总变差距离衡量。报价分量为两职位中位数差的绝对值除以全局 P95 与 P05 之差，最高为 1。
+    总差异度为五项分量的加权和<span v-if="dimensions.every(([key]) => data.method.weights[key] === 0.2)">，每项占 20%</span>。
+    <br />
     算法版本 {{ data.analysis_version }} · {{ data.method.name }} v{{ data.method.version }}
     · 有效报价门槛 {{ data.method.min_salary_samples }} 条
     <template v-if="reference.lower != null && reference.upper != null">
-      · 全局报价参考范围 {{ reference.lower }}～{{ reference.upper }} K
+      · 全局有效报价 P05 为 {{ reference.lower }} K，P95 为 {{ reference.upper }} K，跨度 {{ formatNumber(reference.upper - reference.lower) }} K
     </template>
   </p>
 </template>
