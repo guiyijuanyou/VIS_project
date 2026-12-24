@@ -16,7 +16,7 @@ from typing import Any, Iterator, Sequence
 import duckdb
 
 from ..core.envelope import FilterSet
-from ..core.errors import data_not_ready, not_found
+from ..core.errors import AppError, data_not_ready, not_found
 from ..schemas import (
     Capabilities,
     CodeOption,
@@ -55,7 +55,7 @@ from ..settings import (
 from .catalog import FIELD_DOCS
 
 REAL_ALGORITHM_PENDING = (
-    "算法接口（/jobs/distance、/regions/similar）尚未接入真实结果（B3，等待 D 的 analysis 服务）"
+    "算法服务模块尚未提供（等待 D 的 backend/app/services/analysis.py，约定见 docs/api/analysis_service.md）"
 )
 
 VALID_SALARY = "salary_status = 'valid_range' AND salary_unit = 'K'"
@@ -119,8 +119,13 @@ def _data(name: str) -> dict:
         raise data_not_ready(f"缺少模拟样例 {name}.json") from exc
 
 
-def _require_real_algorithm() -> None:
-    raise data_not_ready(REAL_ALGORITHM_PENDING)
+def _analysis_module():
+    """D 维护的算法服务模块；缺失时按契约返回 DATA_NOT_READY。"""
+    try:
+        from . import analysis as module
+    except ImportError as exc:
+        raise data_not_ready(REAL_ALGORITHM_PENDING) from exc
+    return module
 
 
 def _empty_distribution() -> Distribution:
@@ -194,8 +199,8 @@ def _real_meta() -> MetaData:
     )
 
 
-def _analysis_meta() -> tuple[str | None, list[CodeOption] | None]:
-    """读取 analysis-v1 的版本与候选列表；版本或 parquet 哈希不匹配时返回 null。"""
+def _manifest_analysis_meta() -> tuple[str | None, list[CodeOption] | None]:
+    """直接读 analysis-v1 的 manifest（D 模块未交付时的回退）。"""
     path = ANALYSIS_DIR / "analysis_manifest.json"
     try:
         manifest = json.loads(path.read_text(encoding="utf-8"))
@@ -211,6 +216,50 @@ def _analysis_meta() -> tuple[str | None, list[CodeOption] | None]:
     candidates = manifest.get("distance_candidates") or []
     options = [CodeOption(value=code, label=code) for code in candidates] if candidates else None
     return (str(version) if version else None), options
+
+
+def _analysis_meta() -> tuple[str | None, list[CodeOption] | None]:
+    """优先调用 D 的 load_meta()；模块或函数缺失时回退直接读 manifest。"""
+    try:
+        module = _analysis_module()
+    except AppError:
+        return _manifest_analysis_meta()
+    loader = getattr(module, "load_meta", None)
+    if not callable(loader):
+        return _manifest_analysis_meta()
+    try:
+        version, candidates = loader()
+    except AppError:
+        return None, None
+    options = None
+    if candidates:
+        options = [
+            item if isinstance(item, CodeOption) else CodeOption.model_validate(item)
+            for item in candidates
+        ]
+    return (str(version) if version else None), options
+
+
+def _real_distance(job_titles: list[str]) -> JobDistanceData:
+    module = _analysis_module()
+    func = getattr(module, "job_distance", None)
+    if not callable(func):
+        raise data_not_ready("算法服务缺少 job_distance()，约定见 docs/api/analysis_service.md")
+    result = func(job_titles)
+    if isinstance(result, JobDistanceData):
+        return result
+    return JobDistanceData.model_validate(result)
+
+
+def _real_similar(city: str, limit: int) -> SimilarRegionsData:
+    module = _analysis_module()
+    func = getattr(module, "region_similar", None)
+    if not callable(func):
+        raise data_not_ready("算法服务缺少 region_similar()，约定见 docs/api/analysis_service.md")
+    result = func(city, limit)
+    if isinstance(result, SimilarRegionsData):
+        return result
+    return SimilarRegionsData.model_validate(result)
 
 
 def _real_overview(filters: FilterSet) -> OverviewData:
@@ -480,7 +529,7 @@ def records(state: DatasetState, filters: FilterSet, page: int, page_size: int) 
 
 def distance(state: DatasetState, job_titles: list[str]) -> JobDistanceData:
     if not state.use_mock:
-        _require_real_algorithm()
+        return _real_distance(job_titles)
     payload = _data("distance.normal")
     fixture = payload["job_titles"]
     missing = [title for title in job_titles if title not in fixture]
@@ -516,7 +565,7 @@ def distance(state: DatasetState, job_titles: list[str]) -> JobDistanceData:
 
 def similar(state: DatasetState, city: str, limit: int) -> SimilarRegionsData:
     if not state.use_mock:
-        _require_real_algorithm()
+        return _real_similar(city, limit)
     payload = _data("similar.normal")
     known = {item["city"] for item in _data("regions.normal")["items"]}
     if city not in known:

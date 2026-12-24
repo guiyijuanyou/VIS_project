@@ -6,12 +6,16 @@
 from __future__ import annotations
 
 import json
+import sys
+import types
 from collections.abc import Iterator
+from pathlib import Path
 
 import duckdb
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.app.core.errors import not_found
 from backend.app.main import app
 from backend.scripts.import_data import (
     DEFAULT_SCHEMA,
@@ -20,6 +24,7 @@ from backend.scripts.import_data import (
     import_dataset,
     validate_records,
 )
+from backend.scripts.recompute_check import recompute_all
 
 PARQUET = DEFAULT_SOURCE / "jobs_clean.parquet"
 pytestmark = pytest.mark.skipif(not PARQUET.is_file(), reason="clean-v1 数据未检出")
@@ -278,3 +283,116 @@ def test_schema_validation_rejects_bad_record() -> None:
     schema = json.loads(DEFAULT_SCHEMA.read_text(encoding="utf-8"))
     with pytest.raises(ImportCheckError, match="schema"):
         validate_records(schema, [{"record_id": "x", "source_row": 1}])
+
+
+# ---------------------------------------------------------------- B3 适配层与独立复算
+
+
+def _fake_analysis_module() -> types.ModuleType:
+    """按 docs/api/analysis_service.md 约定的假模块，用于验证 B 侧接线。"""
+    module = types.ModuleType("backend.app.services.analysis")
+
+    def load_meta():
+        return "fake-v1", [{"value": "FAKE", "label": "FAKE"}]
+
+    def job_distance(job_titles):
+        size = len(job_titles)
+        matrix = [[0.0 if i == j else 0.5 for j in range(size)] for i in range(size)]
+        return {
+            "job_titles": job_titles,
+            "matrix": matrix,
+            "components": [
+                {
+                    "left": job_titles[0],
+                    "right": job_titles[1],
+                    "industry": 0.5,
+                    "region": 0.5,
+                    "education": 0.5,
+                    "experience": 0.5,
+                    "salary": 0.5,
+                    "total": 0.5,
+                }
+            ]
+            if size >= 2
+            else [],
+            "method": {
+                "name": "fake",
+                "version": "1.0",
+                "dimensions": ["industry", "region", "education", "experience", "salary"],
+                "weights": {key: 0.2 for key in ("industry", "region", "education", "experience", "salary")},
+                "salary_reference": {"lower": 3.5, "upper": 22.5},
+                "reference_scope": "global",
+                "min_salary_samples": 30,
+            },
+            "analysis_version": "fake-v1",
+        }
+
+    def region_similar(city, limit):
+        if city == "NO_SUCH_CITY":
+            raise not_found("地区代码不存在", field="city")
+        return {
+            "city": city,
+            "items": [{"city": "K115", "similarity": 0.85, "total_records": 100}][:limit],
+            "method": "1-TV；基于全局行业发布结构，不含薪资项",
+            "analysis_version": "fake-v1",
+        }
+
+    module.load_meta = load_meta
+    module.job_distance = job_distance
+    module.region_similar = region_similar
+    return module
+
+
+def test_algorithm_routes_503_without_analysis_module(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "backend.app.services.analysis", None)
+    distance = client.get(
+        "/api/v1/jobs/distance",
+        params=[("job_title", AC09_LEFT), ("job_title", AC09_RIGHT)],
+    )
+    assert distance.status_code == 503
+    assert distance.json()["error"]["code"] == "DATA_NOT_READY"
+
+    similar = client.get("/api/v1/regions/similar", params={"city": "F047"})
+    assert similar.status_code == 503
+    assert similar.json()["error"]["code"] == "DATA_NOT_READY"
+
+
+def test_distance_route_passes_through_analysis_module(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "backend.app.services.analysis", _fake_analysis_module())
+    response = client.get(
+        "/api/v1/jobs/distance", params=[("job_title", "B"), ("job_title", "A")]
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["meta"]["scope"] == "global"
+    assert body["meta"]["filters"] is None
+    assert body["data"]["job_titles"] == ["B", "A"]
+    assert body["data"]["matrix"] == [[0.0, 0.5], [0.5, 0.0]]
+    assert body["data"]["components"][0]["total"] == 0.5
+    assert body["data"]["analysis_version"] == "fake-v1"
+
+
+def test_similar_route_passes_through_analysis_module(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "backend.app.services.analysis", _fake_analysis_module())
+    ok = client.get("/api/v1/regions/similar", params={"city": "F047", "limit": 5})
+    assert ok.status_code == 200
+    assert ok.json()["data"]["items"][0]["city"] == "K115"
+
+    missing = client.get("/api/v1/regions/similar", params={"city": "NO_SUCH_CITY"})
+    assert missing.status_code == 404
+    assert missing.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_meta_uses_analysis_load_meta(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "backend.app.services.analysis", _fake_analysis_module())
+    data = client.get("/api/v1/meta").json()["data"]
+    assert data["analysis_version"] == "fake-v1"
+    assert [item["value"] for item in data["distance_candidates"]] == ["FAKE"]
+
+
+def test_independent_recompute_matches_analysis_v1(real_report: tuple[dict, str]) -> None:
+    _, db_path = real_report
+    report = recompute_all(Path(db_path))
+    assert report["passed"] is True
+    assert report["job_pair"]["max_diff"] <= 1e-8
+    assert report["region_pair"]["diff"] <= 1e-8
