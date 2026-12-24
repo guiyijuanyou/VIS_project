@@ -1,145 +1,177 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { EChartsOption } from 'echarts'
-import type { RegionRow } from '@/api/types'
+import type { RegionStats } from '@/api/types'
+import { axisStyle, BRAND, TEXT_COLOR, WARNING_POINT } from '@/charts/theme'
 import { useECharts } from '@/composables/useECharts'
-import { axisStyle, BRAND, BRAND_ACCENT } from '@/charts/theme'
-import { formatCount } from '@/utils/format'
 import { useFilterStore } from '@/stores/filter'
-import Tag from './Tag.vue'
+import { formatCount, formatNumber } from '@/utils/format'
+import EmptyState from './EmptyState.vue'
 
-/**
- * C03：地区发布量—有效报价中位数散点图。
- * 无有效薪资的地区不放在零薪资位置，单独列出并说明“报价不可用”。
- */
-const props = defineProps<{ items: RegionRow[]; selected: string[] }>()
-const emit = defineEmits<{ (e: 'toggle', region: string): void }>()
-
+const props = defineProps<{ items: RegionStats[]; selected: string[] }>()
+const emit = defineEmits<{ toggle: [city: string] }>()
 const store = useFilterStore()
 const container = ref<HTMLElement | null>(null)
-const usable = computed(() => props.items.filter((row) => row.salaryMidMedian !== null))
-const unavailable = computed(() => props.items.filter((row) => row.salaryMidMedian === null))
+const points = computed(() => props.items.flatMap(row =>
+  row.salary?.median == null ? [] : [{ row, median: row.salary.median }],
+))
+const unavailable = computed(() => props.items.filter(row => row.salary?.median == null))
 
 function option(): EChartsOption | null {
-  if (usable.value.length === 0) return null
-  const rows = usable.value
+  if (!points.value.length) return null
+  const maxCount = Math.max(1, ...points.value.map(({ row }) => row.salary_valid_count))
+  const highlighted = points.value.some(({ row }) => props.selected.includes(row.city))
   return {
+    animation: false,
+    grid: { left: 0, top: 34, right: 24, bottom: 30 },
     tooltip: {
       trigger: 'item',
-      formatter: (params: any) => {
-        const row = rows[params.dataIndex]
-        if (!row) return ''
+      renderMode: 'richText',
+      confine: true,
+      formatter: (params) => {
+        const { row, median } = points.value[(Array.isArray(params) ? params[0] : params).dataIndex]
         return [
-          `地区：${row.region}`,
-          `记录数：${formatCount(row.recordCount)}`,
-          `企业数：${formatCount(row.companyCount)}`,
-          `有效报价样本：${formatCount(row.salaryValidCount)}`,
-          `报价中点中位数：${row.salaryMidMedian} ${row.salaryUnit}`,
-        ].join('<br/>')
+          `${row.city}${row.small_sample ? ' · 小样本' : ''}`,
+          `发布记录  ${formatCount(row.total_records)}`,
+          `企业数  ${formatCount(row.company_count)}`,
+          `有效报价  ${formatCount(row.salary_valid_count)}`,
+          `报价中位数  ${formatNumber(median)} ${store.salaryUnit}`,
+        ].join('\n')
       },
     },
-    series: [
-      {
-        type: 'scatter',
-        data: rows.map((row) => ({
-          name: row.region,
-          value: [row.recordCount, row.salaryMidMedian as number],
-          symbolSize: 7 + Math.sqrt(row.recordCount) * 0.9,
+    xAxis: {
+      ...axisStyle(), type: 'value', name: '发布记录（条）', nameLocation: 'middle', nameGap: 28,
+      minInterval: 1, splitNumber: 5,
+      axisLabel: { ...axisStyle().axisLabel, formatter: (n: number) => formatCount(n), hideOverlap: true },
+    },
+    yAxis: {
+      ...axisStyle(), type: 'value', name: `报价中位数（${store.salaryUnit}）`, nameGap: 14,
+      nameTextStyle: { ...axisStyle().nameTextStyle, align: 'left' },
+      scale: true, boundaryGap: ['8%', '8%'],
+    },
+    series: [{
+      type: 'scatter',
+      labelLayout: { hideOverlap: true },
+      data: points.value.map(({ row, median }, index) => {
+        const selected = props.selected.includes(row.city)
+        return {
+          name: row.city,
+          value: [row.total_records, median],
+          symbolSize: 8 + 18 * Math.sqrt(row.salary_valid_count / maxCount),
           itemStyle: {
-            color: props.selected.includes(row.region) ? BRAND_ACCENT : BRAND,
-            opacity: props.selected.length && !props.selected.includes(row.region) ? 0.45 : 0.85,
-            borderWidth: props.selected.includes(row.region) ? 1.5 : 0,
-            borderColor: BRAND_ACCENT,
+            color: row.small_sample ? WARNING_POINT : BRAND,
+            opacity: selected ? 1 : highlighted ? 0.35 : 0.82,
+            borderWidth: selected ? 3 : 1,
+            borderColor: selected ? TEXT_COLOR : '#fff',
           },
           label: {
-            show: props.selected.includes(row.region),
-            position: 'right',
-            formatter: row.region,
-            fontSize: 10,
-            color: BRAND_ACCENT,
+            show: selected || (!highlighted && index < 2),
+            position: 'top' as const,
+            formatter: '{b}',
+            fontSize: 12,
+            color: TEXT_COLOR,
           },
-        })),
-      },
-    ],
-    xAxis: { ...axisStyle(), type: 'value', name: '记录数', nameLocation: 'middle', nameGap: 26 },
-    yAxis: { ...axisStyle(), type: 'value', name: '报价中点中位数', nameGap: 14 },
+        }
+      }),
+    }],
   }
 }
 
 const { chart } = useECharts(container, option)
 
-/** 命中检测放在容器上：按像素找最近的散点，容差 18px，避免小圆点难以点中 */
-function handleCanvasClick(event: MouseEvent) {
-  const element = container.value
+// 允许在小点附近点击。重叠点也可通过比较区下拉框精确选择。
+function selectNearest(event: MouseEvent) {
   const instance = chart.value
-  if (!element || !instance) return
-  const rect = element.getBoundingClientRect()
-  const point = [event.clientX - rect.left, event.clientY - rect.top]
-  let nearest: { region: string; distance: number } | null = null
-  for (const row of usable.value) {
-    const pixel = instance.convertToPixel({ gridIndex: 0 }, [row.recordCount, row.salaryMidMedian as number]) as number[] | string
-    if (!Array.isArray(pixel)) continue
-    const distance = Math.hypot(pixel[0] - point[0], pixel[1] - point[1])
-    if (!nearest || distance < nearest.distance) nearest = { region: row.region, distance }
+  if (!instance || !container.value) return
+  const bounds = container.value.getBoundingClientRect()
+  let closest = ''
+  let radius = 18
+  for (const { row, median } of points.value) {
+    const position = instance.convertToPixel({ gridIndex: 0 }, [row.total_records, median])
+    if (!Array.isArray(position)) continue
+    const distance = Math.hypot(event.clientX - bounds.left - position[0], event.clientY - bounds.top - position[1])
+    if (distance <= radius) {
+      radius = distance
+      closest = row.city
+    }
   }
-  if (nearest && nearest.distance <= 18) emit('toggle', nearest.region)
+  if (closest) emit('toggle', closest)
 }
-
-onMounted(() => container.value?.addEventListener('click', handleCanvasClick))
-onBeforeUnmount(() => container.value?.removeEventListener('click', handleCanvasClick))
 </script>
 
 <template>
-  <div class="scatter">
-    <div ref="container" class="scatter__canvas"></div>
-    <p class="chart-note">
-      点宽表示记录数；点击圆点选择或取消地区比较对象（当前 {{ selected.length }} / 4）。颜色只表示是否被选中，不表示优劣。
-    </p>
-    <div v-if="unavailable.length" class="scatter__unavailable">
-      <div class="scatter__unavailable-head">
-        <Tag tone="warning">报价不可用</Tag>
-        <span class="scatter__unavailable-count num">{{ unavailable.length }} 个地区</span>
-      </div>
-      <div class="scatter__tags">
-        <Tag v-for="row in unavailable" :key="row.region" :title="`${row.region}：${formatCount(row.recordCount)} 条记录`">
-          {{ row.region }} · {{ formatCount(row.recordCount) }}
-        </Tag>
-      </div>
-      <p class="chart-note">这些地区没有有效薪资样本，因此不落在 0 位置，也不参与薪资比较。</p>
+  <template v-if="points.length">
+    <div class="legend">
+      <span>有效报价 ≥ {{ store.sampleThreshold }} 条</span>
+      <span>小样本（少于 {{ store.sampleThreshold }} 条）</span>
+      <span>圆点越大，有效报价越多</span>
     </div>
-    <p v-if="store.meta === null" class="chart-note">接口元信息尚未加载，单位以响应字段为准。</p>
+    <div
+      ref="container"
+      class="scatter-canvas"
+      role="img"
+      :aria-label="`${points.length} 个地区的发布量与报价中位数。可在下方按地区代码选择比较对象。`"
+      @click="selectNearest"
+    />
+  </template>
+  <EmptyState v-else title="这些地区均无有效报价" hint="仍可按地区比较发布记录和企业数。" />
+  <div v-if="unavailable.length" class="unavailable">
+    <span>无有效报价 · {{ unavailable.length }} 个地区未绘入散点图</span>
+    <div class="unavailable__list scroll-area">
+      <button
+        v-for="row in unavailable"
+        :key="row.city"
+        type="button"
+        class="btn num"
+        :class="{ 'btn--primary': selected.includes(row.city) }"
+        :aria-pressed="selected.includes(row.city)"
+        @click="emit('toggle', row.city)"
+      >
+        {{ row.city }} · {{ formatCount(row.total_records) }} 条
+      </button>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.scatter__canvas {
+.scatter-canvas {
   width: 100%;
-  height: 300px;
+  height: clamp(250px, 34vh, 380px);
 }
 
-.scatter__unavailable {
-  margin-top: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border: var(--border-width) solid #e8d9bf;
-  border-radius: var(--radius-sm);
-  background: var(--color-warning-soft);
-}
-
-.scatter__unavailable-head {
+.legend,
+.unavailable,
+.unavailable__list {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-}
-
-.scatter__unavailable-count {
-  font-size: var(--text-xs);
-  color: var(--color-warning);
-}
-
-.scatter__tags {
-  display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.legend span:not(:last-child)::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: var(--space-1);
+  border-radius: 50%;
+  background: var(--color-brand);
+}
+
+.legend span:nth-child(2)::before {
+  background: var(--color-warning);
+}
+
+.unavailable {
   margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.unavailable__list {
+  gap: var(--space-1);
+  max-height: 96px;
 }
 </style>

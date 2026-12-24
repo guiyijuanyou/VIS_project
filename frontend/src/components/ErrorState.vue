@@ -1,9 +1,11 @@
 <script setup lang="ts">
+defineEmits<{ retry: [] }>()
+
 /** 错误态：说明失败原因与后果，不引导用户以模拟数据顶替 */
 withDefaults(defineProps<{ title?: string; message?: string; hint?: string }>(), {
   title: '数据加载失败',
   message: '',
-  hint: 'real 模式请确认人员二的后端已启动；界面不会用模拟数据顶替失败的请求。',
+  hint: '',
 })
 </script>
 
@@ -18,6 +20,7 @@ withDefaults(defineProps<{ title?: string; message?: string; hint?: string }>(),
       <span v-if="message" class="error__message mono">{{ message }}</span>
       <span v-if="hint" class="error__hint">{{ hint }}</span>
     </div>
+    <button type="button" class="btn" style="margin-left:auto; flex:none" @click="$emit('retry')">重试</button>
   </div>
 </template>
 

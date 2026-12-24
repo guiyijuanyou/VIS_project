@@ -209,4 +209,24 @@ const groups = [
   line-height: var(--line-normal);
   color: rgba(219, 226, 232, 0.58);
 }
+
+@media (max-width: 1200px) {
+  .sidebar {
+    width: 100%;
+    height: auto;
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    border: 0;
+  }
+  .sidebar__brand { padding: var(--space-2) var(--space-4); border: none; }
+  .sidebar__group-label, .sidebar__foot, .sidebar__subtitle { display: none; }
+  .sidebar__nav { padding: var(--space-2); }
+  .sidebar__group { display: flex; gap: var(--space-1); }
+  .sidebar__item { border-left: none; padding: var(--space-2) var(--space-3); height: auto; }
+}
+@media (max-width: 720px) {
+  .sidebar__brand, .sidebar__icon { display: none; }
+  .sidebar__item { justify-content: center; padding: var(--space-2) 2px; font-size: var(--text-sm); flex: auto; }
+}
 </style>

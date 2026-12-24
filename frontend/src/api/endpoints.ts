@@ -1,62 +1,40 @@
 import { apiGet, type QueryParams } from './client'
 import type {
-  Filters,
-  JobDistanceResponse,
-  JobOptionsResponse,
-  JobProfileResponse,
-  MetaResponse,
-  OverviewResponse,
-  RecordsResponse,
-  RegionsResponse,
-  SimilarRegionsResponse,
+  Filters, JobDistanceResponse, JobOptionsResponse, JobProfileResponse, MetaResponse,
+  OverviewResponse, RecordsResponse, RegionsResponse, SimilarRegionsResponse,
 } from './types'
 
-/**
- * 页面唯一的数据入口（组件内禁止直接 fetch / 直接拼路径）。
- * 路径按 协作契约 V1 的 /api/v1 前缀；本文件中的参数名是待确认假设，
- * 见 docs/design/request_contract_notes.md。
- */
-
-function filterParams(filters: Filters): QueryParams {
+// 请求发出时复制多选数组，避免等候响应时被下一次选择原地修改。
+function filterParams(f: Filters): QueryParams {
   return {
-    region: filters.regions,
-    industry: filters.industries,
-    job: filters.jobs,
-    education: filters.educations,
-    experience: filters.experiences,
+    city: [...f.city], company_type: [...f.company_type], job_title: [...f.job_title],
+    education: [...f.education], experience: [...f.experience],
+    salary_min: f.salary_min, salary_max: f.salary_max,
   }
 }
 
+async function filtered<T>(path: string, params: QueryParams, signal?: AbortSignal) {
+  return (await apiGet<T>(path, 'filtered', params, signal)).data
+}
+
+async function globalData<T>(path: string, params: QueryParams, signal?: AbortSignal) {
+  return (await apiGet<T>(path, 'global', params, signal)).data
+}
+
 export const api = {
-  meta(signal?: AbortSignal): Promise<MetaResponse> {
-    return apiGet<MetaResponse>('/meta', undefined, signal)
-  },
-
-  jobOptions(q: string, page: number, pageSize: number, signal?: AbortSignal): Promise<JobOptionsResponse> {
-    return apiGet<JobOptionsResponse>('/options/jobs', { q, page, pageSize }, signal)
-  },
-
-  overview(filters: Filters, signal?: AbortSignal): Promise<OverviewResponse> {
-    return apiGet<OverviewResponse>('/overview', filterParams(filters), signal)
-  },
-
-  regions(filters: Filters, signal?: AbortSignal): Promise<RegionsResponse> {
-    return apiGet<RegionsResponse>('/regions', filterParams(filters), signal)
-  },
-
-  jobProfile(filters: Filters, job: string, signal?: AbortSignal): Promise<JobProfileResponse> {
-    return apiGet<JobProfileResponse>('/jobs/profile', { ...filterParams(filters), job }, signal)
-  },
-
-  jobDistance(filters: Filters, jobs: string[], signal?: AbortSignal): Promise<JobDistanceResponse> {
-    return apiGet<JobDistanceResponse>('/jobs/distance', { ...filterParams(filters), job: jobs }, signal)
-  },
-
-  similarRegions(region: string, signal?: AbortSignal): Promise<SimilarRegionsResponse> {
-    return apiGet<SimilarRegionsResponse>('/regions/similar', { region }, signal)
-  },
-
-  records(filters: Filters, page: number, pageSize: number, signal?: AbortSignal): Promise<RecordsResponse> {
-    return apiGet<RecordsResponse>('/records', { ...filterParams(filters), page, pageSize }, signal)
-  },
+  meta: (signal?: AbortSignal) => apiGet<MetaResponse>('/meta', 'global', {}, signal),
+  jobOptions: (q: string, page: number, page_size: number, signal?: AbortSignal) =>
+    globalData<JobOptionsResponse>('/options/jobs', { q: q || undefined, page, page_size }, signal),
+  overview: (filters: Filters, signal?: AbortSignal) =>
+    filtered<OverviewResponse>('/overview', filterParams(filters), signal),
+  regions: (filters: Filters, signal?: AbortSignal) =>
+    filtered<RegionsResponse>('/regions', filterParams(filters), signal),
+  jobProfile: (filters: Filters, job: string, signal?: AbortSignal) =>
+    filtered<JobProfileResponse>('/jobs/profile', { ...filterParams(filters), job_title: [job] }, signal),
+  jobDistance: (jobs: string[], signal?: AbortSignal) =>
+    globalData<JobDistanceResponse>('/jobs/distance', { job_title: [...jobs] }, signal),
+  similarRegions: (city: string, signal?: AbortSignal) =>
+    globalData<SimilarRegionsResponse>('/regions/similar', { city, limit: 5 }, signal),
+  records: (filters: Filters, page: number, page_size: number, signal?: AbortSignal) =>
+    filtered<RecordsResponse>('/records', { ...filterParams(filters), page, page_size }, signal),
 }

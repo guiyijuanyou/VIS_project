@@ -1,86 +1,71 @@
-import { handleMockRequest } from '@/mock/handlers'
-import type { ApiErrorBody } from './error'
+import { ApiError, type ApiErrorBody } from './error'
+import type { Envelope, Filters } from './types'
 
-/**
- * 统一请求层（人员三 C02 的核心交付：单一请求层 + mock/real 切换）。
- *
- * 规则：
- * 1. 所有页面只能通过 endpoints.ts 访问数据，禁止组件内直接 fetch。
- * 2. mock 与 real 由 VITE_API_MODE 决定；real 失败时**直接报错**，
- *    绝不自动回落到模拟数据（分工文件：真实接口失败不得自动展示模拟结果）。
- * 3. 请求可取消：视图条件变化时取消上一次请求，防止旧响应覆盖新条件。
- */
-
+export type QueryParams = Record<string, string | number | readonly string[] | null | undefined>
 export type ApiMode = 'mock' | 'real'
-
-const rawMode = import.meta.env.VITE_API_MODE ?? 'mock'
-export const API_MODE: ApiMode = rawMode === 'real' ? 'real' : 'mock'
+const mode = import.meta.env.VITE_API_MODE ?? 'mock'
+if (mode !== 'mock' && mode !== 'real') throw new Error('VITE_API_MODE 须为 mock 或 real')
+export const API_MODE: ApiMode = mode
 export const API_BASE = (import.meta.env.VITE_API_BASE ?? '/api/v1').replace(/\/$/, '')
 
-export class ApiError extends Error {
-  readonly status: number
-  readonly code: string
-
-  constructor(status: number, code: string, message: string) {
-    super(message)
-    this.name = 'ApiError'
-    this.status = status
-    this.code = code
-  }
-}
-
-export type QueryParams = Record<string, string | number | boolean | null | undefined | string[]>
-
-function buildSearchParams(params?: QueryParams): string {
+function queryString(params: QueryParams) {
   const search = new URLSearchParams()
-  if (!params) return ''
   for (const [key, value] of Object.entries(params)) {
-    if (value === null || value === undefined || value === '') continue
+    if (value == null) continue
     if (Array.isArray(value)) {
-      // 同字段多值：重复键，保持顺序，前端不拼接分隔符（待与 B 确认，见 request_contract_notes）
-      for (const item of value) if (item !== '') search.append(key, item)
-    } else {
-      search.append(key, String(value))
-    }
+      for (const code of value) search.append(key, code)
+    } else search.append(key, String(value))
   }
-  const text = search.toString()
-  return text ? `?${text}` : ''
+  return search.size ? '?' + search : ''
 }
 
-export async function apiGet<T>(path: string, params?: QueryParams, signal?: AbortSignal): Promise<T> {
-  if (!path.startsWith('/')) throw new ApiError(0, 'BAD_PATH', `接口路径必须以 / 开头：${path}`)
-
-  if (API_MODE === 'mock') {
-    return await handleMockRequest<T>(path, params, signal)
-  }
-
+async function fetchEnvelope(path: string, params: QueryParams, signal?: AbortSignal) {
   let response: Response
   try {
-    response = await fetch(`${API_BASE}${path}${buildSearchParams(params)}`, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal,
-    })
+    response = await fetch(API_BASE + path + queryString(params), { headers: { Accept: 'application/json' }, signal })
   } catch (error) {
     if (signal?.aborted) throw error
-    throw new ApiError(0, 'NETWORK_ERROR', `无法连接后端 ${API_BASE}：请确认服务已启动或改用 mock 模式`)
+    throw new ApiError(0, 'NETWORK_ERROR', '无法连接 ' + API_BASE + '，请检查服务地址与连接。')
   }
-
+  const body = await response.json().catch(() => null)
   if (!response.ok) {
-    let body: ApiErrorBody | null = null
-    try {
-      body = (await response.json()) as ApiErrorBody
-    } catch {
-      body = null
-    }
-    throw new ApiError(
-      response.status,
-      body?.code ?? `HTTP_${response.status}`,
-      body?.message ?? `接口 ${path} 返回 ${response.status}`,
-    )
+    const error = (body as ApiErrorBody | null)?.error
+    throw new ApiError(response.status, error?.code ?? 'HTTP_ERROR', error?.message ?? '请求失败 ' + path, error?.request_id)
   }
+  return body as Envelope<unknown> | null
+}
 
-  return (await response.json()) as T
+function matchesFilters(filters: Filters | null, params: QueryParams) {
+  if (!filters || filters.salary_min !== params.salary_min || filters.salary_max !== params.salary_max) return false
+  return (['city', 'job_title', 'company_type', 'education', 'experience'] as const)
+    .every(key => JSON.stringify(filters[key]) === JSON.stringify(params[key]))
+}
+
+// 先加载 /meta，在同一页面会话内阻止不同版本、筛选或作用域的结果混用。
+let version: string | undefined
+let analysisVersion: string | null | undefined
+export async function apiGet<T>(
+  path: string, scope: 'global' | 'filtered', params: QueryParams, signal?: AbortSignal,
+): Promise<Envelope<T>> {
+  const body = API_MODE === 'mock'
+    ? await (await import('@/mock/handlers')).mockGet(path, params, signal)
+    : await fetchEnvelope(path, params, signal)
+  signal?.throwIfAborted()
+  if (!body || !body.data || body.schema_version !== '1.0' || !body.data_version ||
+      body.meta?.salary_unit !== 'K' || body.meta.duplicate_policy !== 'keep_all' ||
+      body.meta.salary_basis !== 'quoted_range_midpoint' || body.meta.scope !== scope ||
+      (scope === 'global' ? body.meta.filters !== null : !matchesFilters(body.meta.filters, params))) {
+    throw new ApiError(0, 'INVALID_RESPONSE', path + ' 返回的版本、口径或生效条件与请求不符。')
+  }
+  const algorithm = (body.data as { analysis_version?: string | null }).analysis_version
+  if (path === '/meta') {
+    version = body.data_version
+    analysisVersion = algorithm
+  } else if ((version && version !== body.data_version) ||
+      (analysisVersion && algorithm && analysisVersion !== algorithm)) {
+    throw new ApiError(0, 'VERSION_CHANGED', '数据或算法版本已变更，请刷新页面。')
+  }
+  return body as Envelope<T>
 }
 
 export function isAbortError(error: unknown): boolean {

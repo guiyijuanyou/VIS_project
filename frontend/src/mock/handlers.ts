@@ -1,387 +1,260 @@
+import type { QueryParams } from '../api/client'
 import type {
-  DistanceComponent,
-  DistanceDimension,
-  Filters,
-  JobDistanceResponse,
-  JobOptionsResponse,
-  JobProfileResponse,
-  JobRecord,
-  MetaResponse,
-  OverviewResponse,
-  RegionRow,
-  RegionsResponse,
-  RecordsResponse,
-  SalarySummary,
-  ShareItem,
-  SimilarRegionsResponse,
-  Code,
-} from '@/api/types'
-import { ApiError, type QueryParams } from '@/api/client'
-import { mockDataset } from './dataset'
+  Envelope, Filters, RecordItem, MetaResponse, JobDistanceResponse, JobProfileResponse, JobOptionsResponse,
+  SimilarRegionsResponse, RegionsResponse, RecordsResponse, OverviewResponse,
+} from '../api/types'
+import { metadata, records } from './dataset'
 
-/**
- * ⚠️ 模拟响应（SIMULATED）—— 与 src/api/types.ts 的结构一致，供界面在 H3 之前开发。
- *
- * 这里只是把 mock 记录临时聚合出来，**不是**人员一/人员二的统计口径：
- * 分位数方法、重复口径、采样阈值等一律以 docs/api/contract.md 与 docs/data/metrics.md 为准。
- * real 模式下本文件不会被调用。
- */
-
-const DATA_VERSION = 'mock-2024-11-18'
-const SALARY_UNIT = 'K/月（报价中点，模拟）'
-const SAMPLE_THRESHOLD = 30
-
-function median(values: number[]): number | null {
-  if (values.length === 0) return null
-  const sorted = [...values].sort((a, b) => a - b)
-  const mid = Math.floor(sorted.length / 2)
-  const value = sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid]
-  return Number(value.toFixed(2))
+/** SIMULATED · 对同一份本地记录模拟 v1 查询；不读取、填补或变更真实接口结果。 */
+const dimensions = ['city', 'company_type', 'job_title', 'education', 'experience'] as const
+type Dimension = typeof dimensions[number]
+const filterKeys = [...dimensions, 'salary_min', 'salary_max']
+const filtered = new Set(['/overview', '/regions', '/jobs/profile', '/records'])
+const allowed: Record<string, string[]> = {
+  '/meta': [],
+  '/options/jobs': ['q', 'page', 'page_size'],
+  '/overview': filterKeys,
+  '/regions': filterKeys,
+  '/jobs/profile': filterKeys,
+  '/records': [...filterKeys, 'page', 'page_size'],
+  '/jobs/distance': ['job_title'],
+  '/regions/similar': ['city', 'limit'],
 }
 
-function quantile(sorted: number[], q: number): number {
-  if (sorted.length === 0) return Number.NaN
-  const position = (sorted.length - 1) * q
-  const base = Math.floor(position)
-  const rest = position - base
-  const next = sorted[Math.min(base + 1, sorted.length - 1)]
-  return Number((sorted[base] + rest * (next - sorted[base])).toFixed(2))
+function check(valid: boolean, message: string): asserts valid {
+  if (!valid) throw new Error(`INVALID_QUERY · ${message}`)
 }
 
-function asArray(params: QueryParams, key: string): string[] {
-  const raw = params?.[key]
-  if (raw === undefined || raw === null) return []
-  if (Array.isArray(raw)) return raw.filter((item) => item !== '')
-  if (typeof raw === 'string' && raw !== '') return raw.split(',').filter((item) => item !== '')
-  return []
+function codes(value: QueryParams[string]): string[] {
+  const list: readonly string[] = value == null ? [] : Array.isArray(value) ? value : [String(value)]
+  const result = [...new Set(list)]
+  check(!result.includes('') && result.length <= 50, '代码不能为空，每组最多 50 项')
+  return result
+}
+
+function bound(value: QueryParams[string]) {
+  if (value == null) return null
+  const n = Number(value)
+  check(!Array.isArray(value) && String(value).trim() !== '' && Number.isFinite(n) && n >= 0, '报价须为非负数')
+  return n
 }
 
 function readFilters(params: QueryParams): Filters {
+  const salary_min = bound(params.salary_min)
+  const salary_max = bound(params.salary_max)
+  check(salary_min == null || salary_max == null || salary_min <= salary_max, '最低报价不能大于最高报价')
   return {
-    regions: asArray(params, 'region'),
-    industries: asArray(params, 'industry'),
-    jobs: asArray(params, 'job'),
-    educations: asArray(params, 'education'),
-    experiences: asArray(params, 'experience'),
+    city: codes(params.city), company_type: codes(params.company_type), job_title: codes(params.job_title),
+    education: codes(params.education), experience: codes(params.experience), salary_min, salary_max,
   }
 }
 
-function applyFilters(records: JobRecord[], filters: Filters): JobRecord[] {
-  return records.filter((record) => {
-    if (filters.regions.length && !filters.regions.includes(record.city)) return false
-    if (filters.industries.length && !filters.industries.includes(record.companyType)) return false
-    if (filters.jobs.length && !filters.jobs.includes(record.jobTitle)) return false
-    if (filters.educations.length && !filters.educations.includes(record.education)) return false
-    if (filters.experiences.length && !filters.experiences.includes(record.experience)) return false
-    return true
+function select(filters: Filters) {
+  const { salary_min, salary_max } = filters
+  return records.filter(row => {
+    if (salary_min != null || salary_max != null) {
+      if (row.salary_mid == null || row.salary_unit !== 'K' || row.salary_status !== 'valid_range') return false
+      if (salary_min != null && row.salary_mid < salary_min) return false
+      if (salary_max != null && row.salary_mid > salary_max) return false
+    }
+    return dimensions.every(key => !filters[key].length || filters[key].includes(row[key] ?? ''))
   })
 }
 
-function labelsFor(codes: string[]): Map<Code, string> {
-  // mock 阶段不做任何代码到语义标签的映射（分工第 1.1 节），标签即代码
-  return new Map(codes.map((code) => [code, code]))
+function paginate<T>(rows: T[], params: QueryParams) {
+  const page = Number(params.page ?? 1)
+  const page_size = Number(params.page_size ?? 20)
+  check(Number.isInteger(page) && page >= 1, '页码至少为 1')
+  check(Number.isInteger(page_size) && page_size >= 1 && page_size <= 100, '每页须有 1～100 条')
+  const start = (page - 1) * page_size
+  return { items: rows.slice(start, start + page_size), total: rows.length, page, page_size }
 }
 
-function shareItems(records: JobRecord[], dimension: 'industry' | 'education' | 'experience', codes: string[]): ShareItem[] {
-  const counter = new Map<string, number>()
-  for (const record of records) {
-    const code = dimension === 'industry' ? record.companyType : dimension === 'education' ? record.education : record.experience
-    counter.set(code, (counter.get(code) ?? 0) + 1)
+function groupBy(rows: RecordItem[], key: 'city' | 'job_title') {
+  const groups = new Map<string, RecordItem[]>()
+  for (const row of rows) {
+    const value = row[key]
+    if (value == null) continue
+    if (!groups.has(value)) groups.set(value, [])
+    groups.get(value)!.push(row)
   }
-  const labels = labelsFor(codes)
-  const total = records.length
-  return [...counter.entries()]
-    .map(([code, count]) => ({ code, label: labels.get(code) ?? code, count, share: total ? count / total : 0 }))
-    .sort((a, b) => b.count - a.count)
+  return groups
 }
 
-function topIndustry(records: JobRecord[]): Code | null {
-  const items = shareItems(records, 'industry', mockDataset.industries)
-  return items.length ? items[0].code : null
-}
-
-function meta(): MetaResponse {
-  const label = (code: string) => ({ code, label: code })
+function salaryStats(rows: RecordItem[]) {
+  const values = rows.map(row => row.salary_mid).filter((n): n is number => n !== null).sort((a, b) => a - b)
+  function quantile(q: number) {
+    const position = (values.length - 1) * q
+    const index = Math.floor(position)
+    return values[index] + (position - index) * (values[Math.ceil(position)] - values[index])
+  }
   return {
-    dataVersion: DATA_VERSION,
-    apiVersion: 'mock',
-    salaryUnit: SALARY_UNIT,
-    duplicatePolicy: '默认保留全部原始记录并标记额外重复（模拟）',
-    quantileMethod: '线性插值 p05/p25/p50/p75/p95（模拟，未与人员一对照）',
-    sampleThreshold: SAMPLE_THRESHOLD,
-    mock: true,
-    categories: {
-      industries: mockDataset.industries.map(label),
-      educations: mockDataset.educations.map(label),
-      experiences: mockDataset.experiences.map(label),
+    salary_valid_count: values.length,
+    salary: values.length ? {
+      min: values[0], q1: quantile(0.25), median: quantile(0.5), q3: quantile(0.75), max: values[values.length - 1],
+    } : null,
+  }
+}
+
+function counts(rows: RecordItem[]) {
+  return { total_records: rows.length, company_count: new Set(rows.map(row => row.company)).size }
+}
+
+function distribution(rows: RecordItem[], key: Dimension) {
+  const counts = new Map<string | null, number>()
+  for (const row of rows) counts.set(row[key], (counts.get(row[key]) ?? 0) + 1)
+  const items = [...counts].map(([value, count]) => ({ value, count, share: count / rows.length }))
+  return { denominator: rows.length, items: items.sort((a, b) => b.count - a.count) }
+}
+
+function profile(rows: RecordItem[], job_title: string) {
+  const { salary, salary_valid_count } = salaryStats(rows)
+  return {
+    job_title, label: job_title, total_records: rows.length,
+    salary: salary && { ...salary, valid_count: salary_valid_count },
+    distributions: {
+      city: distribution(rows, 'city'), company_type: distribution(rows, 'company_type'),
+      education: distribution(rows, 'education'), experience: distribution(rows, 'experience'),
     },
   }
 }
 
-function overview(filters: Filters): OverviewResponse {
-  const records = applyFilters(mockDataset.records, filters)
-  const salaryValues = records.map((r) => r.salaryMid).filter((v): v is number => v !== null)
-  return {
-    recordCount: records.length,
-    companyCount: new Set(records.map((r) => r.company)).size,
-    regionCount: new Set(records.map((r) => r.city)).size,
-    jobCount: new Set(records.map((r) => r.jobTitle)).size,
-    salaryValidCount: salaryValues.length,
-    salaryValidRate: records.length ? salaryValues.length / records.length : 0,
-    salaryMidMedian: median(salaryValues),
-    salaryUnit: SALARY_UNIT,
-  }
+// 两个模拟基线只取完整记录。固定全部候选的报价参考范围，切换比较对象不会改变已有职位对。
+const byCity = groupBy(records, 'city')
+const byJob = groupBy(records, 'job_title')
+const candidates = new Map(metadata.distance_candidates.map(({ value }) => [value, profile(byJob.get(value)!, value)]))
+const medians = [...candidates.values()].map(p => p.salary!.median)
+const lower = Math.min(...medians)
+const upper = Math.max(...medians)
+
+function tv(a: ReturnType<typeof distribution>, b: ReturnType<typeof distribution>) {
+  const diff = new Map(a.items.map(item => [item.value, item.share]))
+  for (const { value, share } of b.items) diff.set(value, (diff.get(value) ?? 0) - share)
+  return Math.min(1, [...diff.values()].reduce((sum, x) => sum + Math.abs(x), 0) / 2)
 }
 
-function jobOptions(params: QueryParams): JobOptionsResponse {
-  const keyword = String(params?.q ?? '').trim()
-  const page = Math.max(1, Number(params?.page ?? 1))
-  const pageSize = Math.min(50, Math.max(1, Number(params?.pageSize ?? 20)))
-  const counts = new Map<string, number>()
-  for (const record of mockDataset.records) counts.set(record.jobTitle, (counts.get(record.jobTitle) ?? 0) + 1)
-  const all = [...counts.entries()]
-    .map(([code, count]) => ({ code, label: code, recordCount: count }))
-    .filter((item) => (keyword ? item.code.includes(keyword) : true))
-    .sort((a, b) => b.recordCount - a.recordCount || a.code.localeCompare(b.code))
-  const start = (page - 1) * pageSize
-  return { items: all.slice(start, start + pageSize), page, pageSize, total: all.length }
-}
-
-function regions(params: QueryParams): RegionsResponse {
-  const filters = readFilters(params)
-  const records = applyFilters(mockDataset.records, filters)
-  const byRegion = new Map<string, JobRecord[]>()
-  for (const record of records) {
-    const list = byRegion.get(record.city) ?? []
-    list.push(record)
-    byRegion.set(record.city, list)
-  }
-  const items: RegionRow[] = mockDataset.regions
-    .map((region) => {
-      const group = byRegion.get(region) ?? []
-      const salaryValues = group.map((r) => r.salaryMid).filter((v): v is number => v !== null)
-      return {
-        region,
-        label: region,
-        recordCount: group.length,
-        companyCount: new Set(group.map((r) => r.company)).size,
-        salaryValidCount: salaryValues.length,
-        salaryMidMedian: median(salaryValues),
-        salaryUnit: SALARY_UNIT,
-        topIndustry: topIndustry(group),
-        industryShare: shareItems(group, 'industry', mockDataset.industries).slice(0, 6),
-        salary: salarySummary(group),
+function distance(job_titles: string[]): JobDistanceResponse {
+  check(job_titles.length >= 2 && job_titles.length <= 4, '请选择 2～4 个不同的职位')
+  if (job_titles.some(code => !candidates.has(code))) throw new Error('NOT_FOUND · 职位不在全局候选集中')
+  if (lower === upper) throw new Error('DATA_NOT_READY · 模拟报价参考范围为零')
+  const matrix = job_titles.map(() => job_titles.map(() => 0))
+  const components = []
+  for (const [i, left] of job_titles.entries()) {
+    for (let j = i + 1; j < job_titles.length; j++) {
+      const right = job_titles[j]
+      // 保持求和顺序，避免反向选择时出现浮点尾差。矩阵、分量标签仍按请求顺序返回。
+      const a = candidates.get(left < right ? left : right)!
+      const b = candidates.get(left < right ? right : left)!
+      const parts = {
+        industry: tv(a.distributions.company_type, b.distributions.company_type),
+        region: tv(a.distributions.city, b.distributions.city),
+        education: tv(a.distributions.education, b.distributions.education),
+        experience: tv(a.distributions.experience, b.distributions.experience),
+        salary: Math.abs(a.salary!.median - b.salary!.median) / (upper - lower),
       }
-    })
-    .filter((row) => row.recordCount > 0)
-    .sort((a, b) => b.recordCount - a.recordCount)
-  return { items, salaryUnit: SALARY_UNIT, filters }
-}
-
-function salarySummary(records: JobRecord[]): SalarySummary | null {
-  const values = records.map((r) => r.salaryMid).filter((v): v is number => v !== null)
-  if (values.length === 0) return null
-  const sorted = [...values].sort((a, b) => a - b)
-  return {
-    p05: quantile(sorted, 0.05),
-    p25: quantile(sorted, 0.25),
-    p50: quantile(sorted, 0.5),
-    p75: quantile(sorted, 0.75),
-    p95: quantile(sorted, 0.95),
-    min: sorted[0],
-    max: sorted[sorted.length - 1],
-    sampleCount: sorted.length,
-    unit: SALARY_UNIT,
-  }
-}
-
-function jobProfile(params: QueryParams): JobProfileResponse {
-  const filters = readFilters(params)
-  const job = filters.jobs[0] ?? String(params?.job ?? '')
-  if (!job) throw new ApiError(400, 'MISSING_JOB', '缺少 job 参数')
-  const records = applyFilters(mockDataset.records, { ...filters, jobs: [job] })
-  const byExperience = new Map<string, number[]>()
-  for (const record of records) {
-    if (record.salaryMid === null) continue
-    const list = byExperience.get(record.experience) ?? []
-    list.push(record.salaryMid)
-    byExperience.set(record.experience, list)
-  }
-  return {
-    job,
-    label: job,
-    recordCount: records.length,
-    companyCount: new Set(records.map((r) => r.company)).size,
-    regionCount: new Set(records.map((r) => r.city)).size,
-    salaryValidCount: records.filter((r) => r.salaryStatus === 'ok').length,
-    salary: salarySummary(records),
-    categories: [
-      { dimension: 'industry', items: shareItems(records, 'industry', mockDataset.industries) },
-      { dimension: 'education', items: shareItems(records, 'education', mockDataset.educations) },
-      { dimension: 'experience', items: shareItems(records, 'experience', mockDataset.experiences) },
-    ],
-    salaryByExperience: [...byExperience.entries()]
-      .map(([code, values]) => ({ code, label: code, sampleCount: values.length, median: median(values) }))
-      .sort((a, b) => a.code.localeCompare(b.code)),
-  }
-}
-
-function proportion(records: JobRecord[], pick: (record: JobRecord) => string, codes: string[]): Map<string, number> {
-  const map = new Map<string, number>(codes.map((code) => [code, 0]))
-  for (const record of records) {
-    const code = pick(record)
-    map.set(code, (map.get(code) ?? 0) + 1)
-  }
-  const total = records.length || 1
-  for (const [code, count] of map) map.set(code, count / total)
-  return map
-}
-
-function totalVariation(a: Map<string, number>, b: Map<string, number>): number {
-  let sum = 0
-  for (const key of new Set([...a.keys(), ...b.keys()])) sum += Math.abs((a.get(key) ?? 0) - (b.get(key) ?? 0))
-  return Math.min(1, sum / 2)
-}
-
-function jobDistance(params: QueryParams): JobDistanceResponse {
-  const filters = readFilters(params)
-  const jobs = asArray(params, 'job')
-  const selected = (jobs.length ? jobs : filters.jobs).slice(0, 4)
-  if (selected.length < 2) throw new ApiError(400, 'NEED_TWO_JOBS', '差异度至少需要两个职位')
-  const groups = new Map<Code, JobRecord[]>(selected.map((job) => [job, applyFilters(mockDataset.records, { ...filters, jobs: [job] })]))
-  const medians = new Map<Code, number | null>(selected.map((job) => [job, median((groups.get(job) ?? []).map((r) => r.salaryMid).filter((v): v is number => v !== null))]))
-  const availableMedians = [...medians.values()].filter((v): v is number => v !== null).sort((a, b) => a - b)
-  const reference = availableMedians.length >= 2
-    ? Math.max(1e-6, quantile(availableMedians, 0.95) - quantile(availableMedians, 0.05))
-    : 1
-
-  const vectorOf = (records: JobRecord[], dimension: DistanceDimension): Map<string, number> => {
-    if (dimension === 'industry') return proportion(records, (r) => r.companyType, mockDataset.industries)
-    if (dimension === 'region') return proportion(records, (r) => r.city, mockDataset.regions)
-    if (dimension === 'education') return proportion(records, (r) => r.education, mockDataset.educations)
-    return proportion(records, (r) => r.experience, mockDataset.experiences)
-  }
-
-  const dimensions: DistanceDimension[] = ['industry', 'region', 'education', 'experience', 'salary']
-  const matrix: (number | null)[][] = selected.map(() => selected.map(() => null))
-  const components: Record<string, DistanceComponent[]> = {}
-  const warnings: string[] = []
-
-  selected.forEach((jobA, i) => {
-    matrix[i][i] = 0
-    for (let j = i + 1; j < selected.length; j += 1) {
-      const jobB = selected[j]
-      const parts: DistanceComponent[] = []
-      for (const dimension of dimensions) {
-        if (dimension === 'salary') {
-          const a = medians.get(jobA) ?? null
-          const b = medians.get(jobB) ?? null
-          if (a === null || b === null) {
-            parts.push({ dimension, value: null, note: '缺少有效薪资，不参与等权平均' })
-          } else {
-            parts.push({ dimension, value: Math.min(1, Math.abs(a - b) / reference), note: `中位数差 ${Math.abs(a - b).toFixed(2)} / 参考范围 ${reference.toFixed(2)}` })
-          }
-          continue
-        }
-        parts.push({ dimension, value: totalVariation(vectorOf(groups.get(jobA) ?? [], dimension), vectorOf(groups.get(jobB) ?? [], dimension)), note: '总变差 TV = 0.5 * Σ|p-q|' })
-      }
-      const usable = parts.filter((p): p is DistanceComponent & { value: number } => p.value !== null)
-      const score = usable.reduce((sum, p) => sum + p.value, 0) / usable.length
-      matrix[i][j] = Number(score.toFixed(4))
-      matrix[j][i] = matrix[i][j]
-      const key = `${jobA}|${jobB}`
-      components[key] = parts
-      components[`${jobB}|${jobA}`] = parts
-      if (usable.length < dimensions.length) warnings.push(`${key} 仅使用 ${usable.length}/${dimensions.length} 个维度，未参与维度已标记`)
+      const total = Object.values(parts).reduce((sum, v) => sum + v, 0) / 5
+      components.push({ left, right, ...parts, total })
+      matrix[i][j] = matrix[j][i] = total
     }
-  })
-  if (warnings.length === 0) warnings.push('所有维度均可用，差异度为等权平均（分析设计，不是事实规律）')
-
+  }
+  const weights = { industry: 0.2, region: 0.2, education: 0.2, experience: 0.2, salary: 0.2 }
   return {
-    jobs: selected,
-    labels: Object.fromEntries(labelsFor(selected)),
-    algorithmVersion: 'mock-tv-v0（不参与交付口径）',
-    referenceSet: '当前筛选条件下的模拟记录',
-    dimensions,
-    matrix,
-    components,
-    warnings,
+    job_titles, matrix, components, analysis_version: metadata.analysis_version,
+    method: {
+      name: 'mock_tv_distance', version: '1.0', dimensions: Object.keys(weights), weights,
+      salary_reference: { lower, upper }, reference_scope: 'global', min_salary_samples: metadata.sample_threshold,
+    },
   }
 }
 
-function similarRegions(params: QueryParams): SimilarRegionsResponse {
-  const region = String(params?.region ?? '')
-  if (!region) throw new ApiError(400, 'MISSING_REGION', '缺少 region 参数')
-  // 相似度固定使用全量数据（不随筛选变化），界面上必须如实标注（分工第 10 节第 6 条）
-  const globalRecords = mockDataset.records
-  const target = proportion(globalRecords.filter((r) => r.city === region), (r) => r.companyType, mockDataset.industries)
-  const items = mockDataset.regions
-    .filter((code) => code !== region)
-    .map((code) => {
-      const group = globalRecords.filter((r) => r.city === code)
-      const vector = proportion(group, (r) => r.companyType, mockDataset.industries)
-      return {
-        region: code,
-        label: code,
-        similarity: Number((1 - totalVariation(target, vector)).toFixed(4)),
-        recordCount: group.length,
-        topIndustry: topIndustry(group),
-      }
-    })
-    .filter((item) => item.recordCount > 0)
-    .sort((a, b) => b.similarity - a.similarity)
-    .slice(0, 5)
+function similar(city: string, limit: number): SimilarRegionsResponse {
+  check(Number.isInteger(limit) && limit >= 1 && limit <= 10, '相似地区数量须为 1～10')
+  const rows = byCity.get(city)
+  if (!rows) throw new Error('NOT_FOUND · 地区代码不存在')
+  const base = distribution(rows, 'company_type')
+  const items = [...byCity].filter(([code]) => code !== city)
+    .map(([code, group]) => ({
+      city: code, similarity: 1 - tv(base, distribution(group, 'company_type')), total_records: group.length,
+    }))
+    .sort((a, b) => b.similarity - a.similarity || a.city.localeCompare(b.city))
   return {
-    region,
-    method: '1 - TV(行业结构占比)（模拟）',
-    reference: '全局行业发布结构快照，不随页面筛选重算',
-    items,
+    city, items: items.slice(0, limit), analysis_version: metadata.analysis_version,
+    method: '1 − TV(P‖Q) · 全局行业发布结构，不含薪资项，不随筛选重算',
   }
 }
 
-function recordsPage(params: QueryParams): RecordsResponse {
-  const filters = readFilters(params)
-  const page = Math.max(1, Number(params?.page ?? 1))
-  const pageSize = Math.min(100, Math.max(1, Number(params?.pageSize ?? 20)))
-  const filtered = applyFilters(mockDataset.records, filters)
-    .slice()
-    .sort((a, b) => a.sourceRow - b.sourceRow)
-  const start = (page - 1) * pageSize
-  return { items: filtered.slice(start, start + pageSize), page, pageSize, total: filtered.length, filters }
-}
+type Payload = MetaResponse | JobOptionsResponse | JobProfileResponse | JobDistanceResponse |
+  OverviewResponse | RegionsResponse | SimilarRegionsResponse | RecordsResponse
 
-function delay(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(new DOMException('Aborted', 'AbortError'))
-      return
+function response(path: string, params: QueryParams, filters: Filters | null): Payload {
+  switch (path) {
+    case '/meta': return metadata
+    case '/options/jobs': {
+      const q = String(params.q ?? '')
+      const jobs = [...byJob].filter(([code]) => code.includes(q))
+        .map(([job_title, group]) => ({ job_title, label: job_title, total_records: group.length }))
+        .sort((a, b) => b.total_records - a.total_records || a.job_title.localeCompare(b.job_title))
+      return paginate(jobs, params)
     }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort)
-      resolve()
-    }, ms)
-    const onAbort = () => {
+    case '/jobs/distance': return distance(codes(params.job_title))
+    case '/regions/similar': {
+      const cities = codes(params.city)
+      check(cities.length === 1, '请选择 1 个地区')
+      return similar(cities[0], Number(params.limit ?? 5))
+    }
+  }
+  if (!filters) throw new Error('缺少筛选条件')
+  const rows = select(filters)
+  switch (path) {
+    case '/overview': {
+      const { salary, salary_valid_count } = salaryStats(rows)
+      return { ...counts(rows), job_count: groupBy(rows, 'job_title').size, salary_valid_count, salary_median: salary?.median ?? null }
+    }
+    case '/regions': {
+      const items = [...groupBy(rows, 'city')].map(([city, group]) => {
+        const stats = salaryStats(group)
+        return { city, ...counts(group), ...stats, small_sample: stats.salary_valid_count < metadata.sample_threshold }
+      })
+      return { items: items.sort((a, b) => b.total_records - a.total_records || a.city.localeCompare(b.city)) }
+    }
+    case '/jobs/profile':
+      check(filters.job_title.length === 1, '画像需要 1 个职位')
+      return profile(rows, filters.job_title[0])
+    case '/records': return paginate(rows, params)
+    default: throw new Error(`NOT_FOUND · 未定义模拟接口 ${path}`)
+  }
+}
+
+function pause(signal?: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const abort = () => {
       clearTimeout(timer)
       reject(new DOMException('Aborted', 'AbortError'))
     }
-    signal?.addEventListener('abort', onAbort, { once: true })
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', abort)
+      resolve()
+    }, 120)
+    if (signal?.aborted) abort()
+    else signal?.addEventListener('abort', abort, { once: true })
   })
 }
 
-const routes: Record<string, (params: QueryParams) => unknown> = {
-  '/meta': () => meta(),
-  '/options/jobs': jobOptions,
-  '/overview': (params) => overview(readFilters(params)),
-  '/regions': regions,
-  '/jobs/profile': jobProfile,
-  '/jobs/distance': jobDistance,
-  '/regions/similar': similarRegions,
-  '/records': recordsPage,
-}
-
-export async function handleMockRequest<T>(path: string, params?: QueryParams, signal?: AbortSignal): Promise<T> {
-  const handler = routes[path]
-  if (!handler) throw new ApiError(404, 'MOCK_NOT_FOUND', `模拟数据未定义接口：${path}`)
-  await delay(120, signal)
-  return handler(params ?? {}) as T
+export async function mockGet(path: string, params: QueryParams = {}, signal?: AbortSignal): Promise<Envelope<unknown>> {
+  const keys = allowed[path]
+  if (!keys) throw new Error(`NOT_FOUND · 未定义模拟接口 ${path}`)
+  for (const key of Object.keys(params)) check(keys.includes(key), `${path} 不接受 ${key}`)
+  // 与网络请求相同，等待期间不再读取可能被用户继续修改的响应式参数。
+  const snapshot: QueryParams = {}
+  for (const [key, value] of Object.entries(params)) snapshot[key] = Array.isArray(value) ? [...value] : value
+  const filters = filtered.has(path) ? readFilters(snapshot) : null
+  await pause(signal)
+  return {
+    schema_version: '1.0', data_version: 'mock-v1',
+    meta: {
+      scope: filters ? 'filtered' : 'global', filters, duplicate_policy: 'keep_all',
+      salary_unit: 'K', salary_basis: 'quoted_range_midpoint',
+    },
+    data: response(path, snapshot, filters),
+  }
 }

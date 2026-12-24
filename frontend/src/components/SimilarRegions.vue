@@ -1,98 +1,81 @@
 <script setup lang="ts">
 import type { SimilarRegionsResponse } from '@/api/types'
-import { formatCount, formatPercent } from '@/utils/format'
-import Tag from './Tag.vue'
+import { useFilterStore } from '@/stores/filter'
+import { formatCount } from '@/utils/format'
+import EmptyState from './EmptyState.vue'
 
-/**
- * C05：相似地区列表。必须写明“基于全局行业发布结构”，避免被理解为地理接近。
- */
 defineProps<{ result: SimilarRegionsResponse }>()
-const emit = defineEmits<{ (e: 'pick', region: string): void }>()
+const emit = defineEmits<{ pick: [city: string] }>()
+const store = useFilterStore()
 </script>
 
 <template>
-  <div>
-    <dl class="similar__meta">
-      <div><dt>方法</dt><dd>{{ result.method }}</dd></div>
-      <div><dt>比较集合</dt><dd>{{ result.reference }}</dd></div>
-    </dl>
-
-    <ul class="similar__list">
-      <li v-for="item in result.items" :key="item.region" class="similar__item">
-        <Tag tone="neutral" :title="`加入比较：${item.region}`">
-          <button class="similar__code mono" type="button" @click="emit('pick', item.region)">{{ item.region }}</button>
-        </Tag>
-        <div class="similar__bar" :title="`相似度 ${formatPercent(item.similarity)}`">
-          <div class="similar__fill" :style="{ width: `${Math.max(2, item.similarity * 100)}%` }"></div>
-        </div>
-        <span class="similar__value num">{{ formatPercent(item.similarity) }}</span>
-        <span class="similar__info num">记录 {{ formatCount(item.recordCount) }} · 主行业 {{ item.topIndustry ?? '—' }}</span>
-      </li>
-    </ul>
-
-    <p class="chart-note">
-      相似度 = 1 − 行业结构总变差距离，范围 0～1；只表示发布结构相近，不代表地理接近，也不含薪资维度。
-    </p>
+  <div class="similar">
+    <div class="similar__head">
+      <strong>{{ result.city }} 的相似地区</strong>
+      <span>算法版本 {{ result.analysis_version }}</span>
+    </div>
+    <template v-if="result.items.length">
+      <p class="chart-note">
+        按相似度从高到低排列，最多显示 5 个地区。点击地区代码即可加入比较。
+        <span v-if="store.compareRegions.length === 4">再加入将移除首位 {{ result.city }}，参照地区也会改变。</span>
+      </p>
+      <ol class="similar__list">
+        <li v-for="item in result.items" :key="item.city">
+          <button
+            type="button"
+            class="btn mono"
+            :disabled="store.compareRegions.includes(item.city)"
+            :title="store.compareRegions.includes(item.city) ? '已加入比较' : `将 ${item.city} 加入比较`"
+            @click="emit('pick', item.city)"
+          >
+            {{ item.city }}
+          </button>
+          <div class="similar__bar" aria-hidden="true">
+            <div class="similar__fill" :style="{ width: `${item.similarity * 100}%` }"></div>
+          </div>
+          <strong class="num" :title="`相似度 ${item.similarity}`">{{ item.similarity.toFixed(4) }}</strong>
+          <span class="similar__count num">全局 {{ formatCount(item.total_records) }} 条</span>
+        </li>
+      </ol>
+    </template>
+    <EmptyState v-else title="没有可比较的地区" hint="可以换一个参照地区查看。" />
+    <p class="chart-note">{{ result.method }}</p>
   </div>
 </template>
 
 <style scoped>
-.similar__meta {
+.similar__head {
   display: flex;
+  align-items: baseline;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  margin: 0 0 var(--space-3);
-  padding-bottom: var(--space-3);
-  border-bottom: var(--border-width) solid var(--color-border);
-  font-size: var(--text-xs);
-}
-
-.similar__meta div {
-  display: flex;
   gap: var(--space-2);
-  min-width: 0;
+  margin-bottom: var(--space-2);
 }
 
-.similar__meta dt {
-  color: var(--color-text-muted);
-  flex: none;
-}
-
-.similar__meta dd {
-  margin: 0;
+.similar__head span,
+.similar__count {
   color: var(--color-text-secondary);
+  font-size: var(--text-sm);
 }
 
 .similar__list {
   list-style: none;
-  margin: 0;
+  margin: var(--space-3) 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
 }
 
-.similar__item {
+.similar__list li {
   display: grid;
-  grid-template-columns: 76px minmax(120px, 1fr) 56px 190px;
+  grid-template-columns: 72px minmax(0, 1fr) 56px 124px;
   align-items: center;
   gap: var(--space-3);
-  font-size: var(--text-xs);
-}
-
-.similar__code {
-  border: none;
-  background: transparent;
-  padding: 0;
-  color: var(--color-brand);
-}
-
-.similar__code:hover {
-  text-decoration: underline;
+  padding: var(--space-1) 0;
+  text-align: right;
 }
 
 .similar__bar {
-  height: 6px;
+  height: var(--space-2);
   border-radius: var(--radius-sm);
   background: var(--color-surface-alt);
   overflow: hidden;
@@ -103,13 +86,14 @@ const emit = defineEmits<{ (e: 'pick', region: string): void }>()
   background: var(--color-brand);
 }
 
-.similar__value {
-  text-align: right;
-  color: var(--color-text);
-}
+@media (max-width: 540px) {
+  .similar__list li {
+    grid-template-columns: 68px minmax(0, 1fr) 56px;
+    gap: var(--space-1) var(--space-2);
+  }
 
-.similar__info {
-  color: var(--color-text-secondary);
-  text-align: right;
+  .similar__count {
+    grid-column: 2 / 4;
+  }
 }
 </style>

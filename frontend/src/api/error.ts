@@ -1,6 +1,15 @@
-/** 后端错误响应体（待人员二 B03 的 docs/api/contract.md 确认，见 request_contract_notes） */
 export interface ApiErrorBody {
-  code: string
-  message: string
-  detail?: string
+  error: {
+    code: string
+    message: string
+    details: { field: string; reason: string }[]
+    request_id: string
+  }
+}
+
+export class ApiError extends Error {
+  constructor(readonly status: number, readonly code: string, message: string, readonly requestId?: string) {
+    super([status || '', code, message, requestId].filter(Boolean).join(' · '))
+    this.name = 'ApiError'
+  }
 }

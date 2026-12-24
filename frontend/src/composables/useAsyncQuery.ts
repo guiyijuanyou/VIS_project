@@ -18,6 +18,7 @@ export function useAsyncQuery<T>(loader: (signal: AbortSignal) => Promise<T>) {
     ticket += 1
     const mine = ticket
     status.value = 'loading'
+    data.value = null
     error.value = ''
     try {
       const result = await loader(current.signal)
@@ -32,7 +33,10 @@ export function useAsyncQuery<T>(loader: (signal: AbortSignal) => Promise<T>) {
     }
   }
 
-  onScopeDispose(() => controller?.abort())
+  onScopeDispose(() => {
+    ticket += 1
+    controller?.abort()
+  })
 
   return { status, data, error, run }
 }

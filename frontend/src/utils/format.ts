@@ -1,3 +1,5 @@
+import type { SalaryStatus } from '@/api/types'
+
 /** 数值与代码的统一展示规则：不猜测代码语义，不把 null 显示成 0 */
 
 export function formatCount(value: number | null | undefined): string {
@@ -21,10 +23,17 @@ export function formatNumber(value: number | null | undefined, digits = 2): stri
   return Number(value.toFixed(digits)).toString()
 }
 
-export function salaryStatusLabel(status: 'ok' | 'invalid' | 'unparsed'): string {
-  if (status === 'ok') return '已解析'
-  if (status === 'invalid') return '无有效报价'
-  return '无法解析'
+const statusLabels: Record<SalaryStatus, string> = {
+  valid_range: '有效区间',
+  missing: '缺失',
+  unparsed: '未解析',
+  invalid_range: '无效区间',
+  unsupported_unit: '其他单位',
+  one_sided: '单边报价',
+}
+
+export function salaryStatusLabel(status: SalaryStatus): string {
+  return statusLabels[status]
 }
 
 /** 稳定短标签：长代码缩短显示，原代码在悬停时保留（C04） */

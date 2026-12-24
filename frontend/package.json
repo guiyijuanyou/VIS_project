@@ -8,7 +8,9 @@
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview --port 4173",
-    "typecheck": "vue-tsc --noEmit"
+    "typecheck": "vue-tsc --noEmit",
+    "demo:mock": "node scripts/demo.mjs",
+    "test:ui": "node tests/ui.mjs"
   },
   "dependencies": {
     "echarts": "^5.5.1",
@@ -19,6 +21,7 @@
   "devDependencies": {
     "@types/node": "^26.6.6",
     "@vitejs/plugin-vue": "^5.2.1",
+    "playwright-core": "1.56.1",
     "typescript": "^5.6.3",
     "vite": "^5.4.11",
     "vue-tsc": "^2.1.10"
