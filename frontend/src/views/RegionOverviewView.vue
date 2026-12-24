@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { api } from '@/api/endpoints'
 import { useAsyncQuery } from '@/composables/useAsyncQuery'
 import { useFilterStore } from '@/stores/filter'
@@ -13,6 +13,12 @@ import SimilarRegions from '@/components/SimilarRegions.vue'
 import StateBlock from '@/components/StateBlock.vue'
 import EmptyState from '@/components/EmptyState.vue'
 
+import RegionRanking from '@/components/RegionRanking.vue'
+import MarketCharts from '@/components/MarketCharts.vue'
+import { useSource } from '@/utils/baseline'
+
+const scatter = ref(false)
+const source = useSource()
 const store = useFilterStore()
 const overview = useAsyncQuery(signal => api.overview(store.filters, signal))
 const regions = useAsyncQuery(signal => api.regions(store.filters, signal))
@@ -58,18 +64,20 @@ function changeReference(event: Event) {
   </StateBlock>
 
   <ChartContainer
-    title="发布量与报价中位数"
-    :hint="hasQuotes ? '圆点越大，有效报价越多。点击圆点可加入或移出比较。' : ''"
+    :title="scatter ? '发布量与报价分布' : '地区对照表'"
+    :hint="!scatter ? '点击行加入或移出比较，最多选择四个地区。' : hasQuotes ? '圆点越大，有效报价越多。点击圆点可加入或移出比较。' : ''"
   >
     <template #meta>
-      <div v-if="hasQuotes" class="legend">
+      <button class="btn" @click="scatter=!scatter">{{ scatter ? '返回地区对照表' : '查看散点图' }}</button>
+    </template>
+    <StateBlock :status="regions.status.value" :error="regions.error.value" @retry="regions.run">
+      <div v-if="scatter && hasQuotes" class="legend">
         <span>有效报价 ≥ {{ store.sampleThreshold }} 条</span>
         <span>小样本（少于 {{ store.sampleThreshold }} 条）</span>
       </div>
-    </template>
-    <StateBlock :status="regions.status.value" :error="regions.error.value" @retry="regions.run">
+      <RegionRanking v-if="!scatter && rows.length" :rows="rows" :median="overview.data.value?.salary_median" />
       <RegionScatter
-        v-if="rows.length"
+        v-else-if="rows.length"
         :items="rows"
         :selected="store.compareRegions"
         :median="overview.data.value?.salary_median"
@@ -78,6 +86,8 @@ function changeReference(event: Event) {
       <EmptyState v-else title="没有匹配的地区记录" hint="请放宽条件或清除筛选。" />
     </StateBlock>
   </ChartContainer>
+  <MarketCharts v-if="source && store.onlyCities && rows.length" />
+  <p v-else-if="source && rows.length" class="chart-note">仅按地区筛选时可查看行业结构和报价直方图。</p>
 
   <ChartContainer v-if="regions.status.value === 'success'" title="地区比较">
     <template #meta>

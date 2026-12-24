@@ -5,6 +5,7 @@ import { useAsyncQuery } from '@/composables/useAsyncQuery'
 import { useFilterStore } from '@/stores/filter'
 import PageHeader from '@/components/PageHeader.vue'
 import ChartContainer from '@/components/ChartContainer.vue'
+import CompareCharts from '@/components/CompareCharts.vue'
 import RegionCompare from '@/components/RegionCompare.vue'
 import RecordTable from '@/components/RecordTable.vue'
 import StateBlock from '@/components/StateBlock.vue'
@@ -28,6 +29,7 @@ const compared = computed(() => manual.value ? store.compareRegions : rows.value
     <template #meta><router-link class="btn" to="/regions">选择地区</router-link></template>
     <StateBlock :status="regions.status.value" :error="regions.error.value" :empty="!compared.length"
       empty-text="没有地区记录，请放宽筛选条件。" @retry="regions.run">
+      <CompareCharts :items="rows" :selected="compared" />
       <RegionCompare :items="rows" :selected="compared" :removable="manual" @remove="store.toggleCompareRegion" />
     </StateBlock>
   </ChartContainer>

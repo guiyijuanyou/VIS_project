@@ -21,12 +21,14 @@ const source = computed(() => {
 </script>
 
 <template>
-  <Topbar :source="source" :data-version="store.dataVersion" />
+  <Topbar :source="$route.name === 'insights' ? '固定案例' : source"
+    :data-version="$route.name === 'insights' ? 'clean-v1' : store.dataVersion" />
   <main class="layout">
-    <p v-if="source === '后端模拟'" class="notice" role="status">
+    <p v-if="$route.name !== 'insights' && source === '后端模拟'" class="notice" role="status">
       后端仅返回固定样例，筛选后的数值不能用于验收。
     </p>
-    <StateBlock :status="metadata.status.value" :error="metadata.error.value" loading-text="正在读取数据版本和筛选选项…" @retry="metadata.run">
+    <router-view v-if="$route.name === 'insights'" />
+    <StateBlock v-else :status="metadata.status.value" :error="metadata.error.value" loading-text="正在读取数据版本和筛选选项…" @retry="metadata.run">
       <div v-if="store.meta" class="workspace">
         <div class="workspace__content">
           <router-view />
@@ -37,7 +39,7 @@ const source = computed(() => {
   </main>
   <footer class="layout">
     <span>ChinaVis 2024 · 虚拟招聘数据</span>
-    <span>地区、行业与职位均以原代码展示。K 为报价原单位，不折算月收入。数据不含技能、时间或人才供给信息。</span>
+    <span>地区、行业为匿名编码，部分职位使用 J 编号。K 为报价原单位，不折算月收入。数据不含技能、时间或人才供给信息。</span>
   </footer>
 </template>
 

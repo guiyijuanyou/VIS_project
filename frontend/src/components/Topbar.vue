@@ -4,6 +4,7 @@ const views = [
   { to: '/regions', title: '地区总览' },
   { to: '/jobs', title: '职位画像与差异' },
   { to: '/evidence', title: '条件比较与证据' },
+  { to: '/insights', title: '分析发现' },
 ]
 </script>
 
@@ -23,7 +24,9 @@ const views = [
         <span>招聘数据分析</span>
       </div>
       <nav aria-label="主导航">
-        <router-link v-for="view in views" :key="view.to" :to="view.to">{{ view.title }}</router-link>
+        <router-link v-for="view in views" :key="view.to" :to="view.to" :aria-label="view.title">
+          <span>{{ view.title.slice(0,4) }}</span><span class="tail">{{ view.title.slice(4) }}</span>
+        </router-link>
       </nav>
       <div class="source" :title="source.includes('模拟') ? '当前仅供模拟试用' : '数据来源和版本'">
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
@@ -74,7 +77,7 @@ a {
 a:hover { color: var(--color-brand); }
 a[aria-current] {
   font-weight: var(--weight-semibold);
-  color: var(--color-text);
+  color: var(--color-brand);
   text-decoration: underline;
   text-underline-offset: 9px;
   text-decoration-thickness: 1.5px;
@@ -86,6 +89,7 @@ a[aria-current] {
   a { font-size: var(--text-base); }
   .source { font-size: var(--text-xs); }
 }
+@media (max-width: 850px) { .tail { display:none } }
 @media (max-width: 720px) {
   .topbar { grid-template-columns: 1fr auto; grid-template-rows: 50px 1fr; gap: 0; }
   nav { grid-area: 2 / 1 / 3 / -1; justify-content: space-between; gap: var(--space-1); }

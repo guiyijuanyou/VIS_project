@@ -34,6 +34,10 @@ export const useFilterStore = defineStore('filter', {
     dataVersion: state => state.metadata?.data_version,
     salaryUnit: state => state.metadata?.meta.salary_unit ?? 'K',
     sampleThreshold: state => state.metadata?.data.sample_threshold ?? 30,
+    onlyCities({ filters: f }): boolean {
+      return !f.company_type.length && !f.education.length && !f.experience.length && !f.job_title.length
+        && f.salary_min === null && f.salary_max === null
+    },
     activeCount({ filters: f }): number {
       return dimensions.reduce((sum, key) => sum + f[key].length, 0)
         + Number(f.salary_min !== null) + Number(f.salary_max !== null)

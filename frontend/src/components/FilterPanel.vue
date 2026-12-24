@@ -6,10 +6,12 @@ import { api } from '@/api/endpoints'
 import { useAsyncQuery } from '@/composables/useAsyncQuery'
 import Tag from './Tag.vue'
 
+import { useJobCodes } from '@/utils/baseline'
+const { label, resolve } = useJobCodes()
 const store = useFilterStore()
 const expanded = ref(false)
 const jobText = ref('')
-const jobs = useAsyncQuery(signal => api.jobOptions(jobText.value.trim(), 1, 20, signal))
+const jobs = useAsyncQuery(signal => api.jobOptions(resolve(jobText.value.trim()), 1, 20, signal))
 const jobChoices = computed(() => jobs.data.value?.items ?? [])
 watch(jobText, () => { void jobs.run() }, { immediate: true })
 
@@ -22,7 +24,7 @@ function selectCode(key: FilterDimension, event: Event) {
   target.value = ''
 }
 function addJob() {
-  add('job_title', jobText.value.trim())
+  add('job_title', resolve(jobText.value.trim()))
   jobText.value = ''
 }
 
@@ -69,15 +71,15 @@ function clearRange() {
         <label :for="'filter-' + key">{{ dimensionNames[key] }}<span class="visually-hidden">代码</span></label>
         <div v-if="store.filters[key].length" class="selected">
           <Tag v-for="code in store.filters[key]" :key="code" tone="brand" removable :title="code" @remove="store.toggle(key, code)">
-            {{ shortLabel(code, 19) }}
+            {{ shortLabel(key === 'job_title' ? label(code) : code, 19) }}
           </Tag>
         </div>
         <span v-if="store.filters[key].length >= 50" class="note">已选满 50 项，请先移除部分代码。</span>
         <template v-else-if="key === 'job_title'">
           <form @submit.prevent="addJob">
-            <input id="filter-job_title" v-model="jobText" class="field" list="job-choices" placeholder="输入或选择原代码" autocomplete="off" />
+            <input id="filter-job_title" v-model="jobText" class="field" list="job-choices" placeholder="原代码或候选编号" autocomplete="off" />
             <datalist id="job-choices">
-              <option v-for="job in jobChoices" :key="job.job_title" :value="job.job_title">{{ job.label }}</option>
+              <option v-for="job in jobChoices" :key="job.job_title" :value="job.job_title">{{ label(job.job_title, job.label) }}</option>
             </datalist>
             <button class="btn" type="submit" :disabled="!jobText.trim()" aria-label="添加职位">添加</button>
           </form>

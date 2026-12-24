@@ -111,3 +111,24 @@ select.field {
 @media (forced-colors: active) {
   select.field { appearance: auto; background-image: none; }
 }
+
+.chart, .overview, .workspace .filter, .snapshot {
+  background: white;
+  border: 1px solid #dfe8ec;
+  border-radius: 14px;
+  box-shadow: 0 3px 10px rgb(29 57 76 / 4%);
+}
+.workspace .filter, .workspace .snapshot, .overview { padding: 18px; }
+.overview .metric__value { color: #0b6664; }
+.duo { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
+.duo > * { min-width: 0; }
+.insight { background: #eaf6f3; padding: 10px 14px; border-radius: 8px; color: #125a55; margin-bottom: 10px; }
+.chart-note { color: var(--color-text-secondary); font-size: 13px; margin-top: 10px; }
+.switcher { display:flex; padding: 3px; border-radius: 8px; background: #eef3f6; }
+.switcher button { background: none; color: #425867; padding: 5px 9px; border: 0; border-radius: 6px; font-size: 13px; }
+.switcher button[aria-pressed=true] { background: #096f69; color: white; }
+@media (max-width: 850px), (min-width:961px) and (max-width:1060px) { .duo { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 600px) {
+  .overview, .workspace .filter, .workspace .snapshot { padding: 10px; }
+  .overview .metric__value { overflow-wrap:anywhere; }
+}

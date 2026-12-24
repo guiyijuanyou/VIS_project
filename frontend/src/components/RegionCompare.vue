@@ -76,7 +76,7 @@ const columns: DataTableColumn[] = [
       报价取区间中点（{{ store.salaryUnit }}），Q1 和 Q3 为第 25 和第 75 百分位数。少于 {{ store.sampleThreshold }} 条有效报价时仅供参考。
     </template>
     <template v-else>选择地区比较发布量和报价，不改变筛选条件。</template>
-    接口未提供地区行业占比。
+    仅按地区筛选时，可在条件比较页查看匹配版本的行业结构。
   </p>
 </template>
 

@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '@/api/endpoints'
-import type { JobProfileResponse } from '@/api/types'
 import { useAsyncQuery } from '@/composables/useAsyncQuery'
 import { useFilterStore } from '@/stores/filter'
 import { formatCount, shortLabel } from '@/utils/format'
@@ -16,15 +15,17 @@ import DistanceMatrix from '@/components/DistanceMatrix.vue'
 import StateBlock from '@/components/StateBlock.vue'
 import EmptyState from '@/components/EmptyState.vue'
 
+import { useJobCodes } from '@/utils/baseline'
+
 const router = useRouter()
+const { label, resolve } = useJobCodes()
 const store = useFilterStore()
 const keyword = ref('')
 const search = ref('')
 const page = ref(1)
-const activeDimension = ref<keyof JobProfileResponse['distributions']>('company_type')
 const comparison = ref<HTMLElement | null>(null)
 
-const optionsQuery = useAsyncQuery(signal => api.jobOptions(search.value, page.value, 10, signal))
+const optionsQuery = useAsyncQuery(signal => api.jobOptions(resolve(search.value.trim()), page.value, 10, signal))
 const options = optionsQuery.data
 
 function loadOptions(nextPage?: number) {
@@ -56,7 +57,7 @@ function openEvidence() {
 }
 
 // 比较集合独立于画像与普通筛选。只提交基线候选，保留用户选择的顺序。
-const candidates = computed(() => store.meta?.distance_candidates ?? [])
+const candidates = computed(() => (store.meta?.distance_candidates ?? []).map(c => ({ ...c, label: label(c.value, c.label) })))
 const distanceQuery = useAsyncQuery(async signal => {
   const jobs = [...store.compareJobs]
   if (jobs.length < 2) return null
@@ -78,7 +79,7 @@ watch(() => [...store.compareJobs], () => void distanceQuery.run(), { immediate:
     </template>
   </PageHeader>
 
-  <ChartContainer class="picker" title="选择职位" hint="按原代码搜索，区分大小写。每个职位旁列出全局记录数。">
+  <ChartContainer class="picker" title="选择职位" hint="按原代码或完整候选编号搜索，区分大小写。每个职位旁列出全局记录数。">
     <template #meta>
       <SearchInput v-model="keyword" placeholder="输入完整或部分职位代码" width="100%" @submit="loadOptions()" />
       <button v-if="search" class="btn btn--ghost" type="button" @click="keyword = ''; loadOptions()">查看全部</button>
@@ -96,7 +97,7 @@ watch(() => [...store.compareJobs], () => void distanceQuery.run(), { immediate:
           :title="item.job_title" :aria-label="`查看 ${item.job_title} 画像，全局 ${item.total_records} 条`"
           @click="store.setFocusJob(item.job_title)"
         >
-          <span class="mono">{{ shortLabel(item.label, 14) }}</span>
+          <span class="mono">{{ shortLabel(label(item.job_title, item.label), 14) }}</span>
           <span class="choice__count">{{ formatCount(item.total_records) }}</span>
         </button>
       </div>
@@ -109,7 +110,7 @@ watch(() => [...store.compareJobs], () => void distanceQuery.run(), { immediate:
     </StateBlock>
   </ChartContainer>
 
-  <ChartContainer class="portrait" :title="store.focusJob ? '职位画像 · ' + store.focusJob : '职位画像'"
+  <ChartContainer class="portrait" :title="store.focusJob ? '职位画像 · ' + label(store.focusJob) : '职位画像'"
     :hint="store.focusJob ? '以当前职位替换职位筛选，保留其余条件。' : undefined">
     <template #meta>
       <button v-if="profile?.total_records && profileQuery.status.value === 'success'" type="button"
@@ -123,7 +124,7 @@ watch(() => [...store.compareJobs], () => void distanceQuery.run(), { immediate:
       :empty-text="profile ? '请放宽筛选条件或切换职位。' : '请从上方搜索结果中选择职位代码。'"
       @retry="profileQuery.run()"
     >
-      <JobProfile v-if="profile" v-model="activeDimension" :profile="profile" :threshold="store.sampleThreshold" />
+      <JobProfile v-if="profile" :profile="profile" :threshold="store.sampleThreshold" />
     </StateBlock>
   </ChartContainer>
 

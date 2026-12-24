@@ -25,10 +25,10 @@ defineProps<{ title: string; hint?: string; meta?: string }>()
 <style scoped>
 .chart {
   min-width: 0;
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--color-border);
+  padding: clamp(12px, 1.55vw, 24px);
 }
 .chart__head {
+  flex-wrap: wrap;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
