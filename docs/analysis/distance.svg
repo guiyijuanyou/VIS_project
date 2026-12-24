@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="286" viewBox="0 0 760 286">
+<rect width="100%" height="100%" fill="#f6f9fc"/>
+<g font-family="Microsoft YaHei, sans-serif" font-size="15" fill="#173354">
+<text x="22" y="32" font-weight="bold" font-size="18">发布量前两位职位的五项距离</text>
+<text x="22" y="72">行业</text>
+<rect x="195" y="55" rx="4" width="283.42113520128015" height="23" fill="#256598"/>
+<text x="488.42113520128015" y="72">0.224 </text>
+<text x="22" y="114">地区</text>
+<rect x="195" y="97" rx="4" width="389.23592328797685" height="23" fill="#118476"/>
+<text x="594.2359232879769" y="114">0.308 </text>
+<text x="22" y="156">学历</text>
+<rect x="195" y="139" rx="4" width="376.2705071486095" height="23" fill="#256598"/>
+<text x="581.2705071486096" y="156">0.298 </text>
+<text x="22" y="198">经验</text>
+<rect x="195" y="181" rx="4" width="410.0" height="23" fill="#118476"/>
+<text x="615.0" y="198">0.324 </text>
+<text x="22" y="240">报价</text>
+<rect x="195" y="223" rx="4" width="99.77342158382999" height="23" fill="#256598"/>
+<text x="304.77342158383" y="240">0.079 </text>
+</g></svg>

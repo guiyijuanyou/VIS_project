@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="328" viewBox="0 0 760 328">
+<rect width="100%" height="100%" fill="#f6f9fc"/>
+<g font-family="Microsoft YaHei, sans-serif" font-size="15" fill="#173354">
+<text x="22" y="32" font-weight="bold" font-size="18">两地有效报价均值  ·  共同样本按行业重新加权</text>
+<text x="22" y="72">F047  全部</text>
+<rect x="195" y="55" rx="4" width="409.29789339530737" height="23" fill="#256598"/>
+<text x="614.2978933953074" y="72">14.657 K</text>
+<text x="22" y="114">P949  全部</text>
+<rect x="195" y="97" rx="4" width="368.39863447360256" height="23" fill="#118476"/>
+<text x="573.3986344736026" y="114">13.193 K</text>
+<text x="22" y="156">F047  共同行业</text>
+<rect x="195" y="139" rx="4" width="410.0" height="23" fill="#256598"/>
+<text x="615.0" y="156">14.683 K</text>
+<text x="22" y="198">P949  共同行业</text>
+<rect x="195" y="181" rx="4" width="368.5814760780309" height="23" fill="#118476"/>
+<text x="573.5814760780308" y="198">13.199 K</text>
+<text x="22" y="240">F047  统一权重</text>
+<rect x="195" y="223" rx="4" width="405.7836206742718" height="23" fill="#256598"/>
+<text x="610.7836206742718" y="240">14.532 K</text>
+<text x="22" y="282">P949  统一权重</text>
+<rect x="195" y="265" rx="4" width="374.1109658489729" height="23" fill="#118476"/>
+<text x="579.1109658489729" y="282">13.397 K</text>
+</g></svg>

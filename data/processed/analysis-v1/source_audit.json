@@ -1,0 +1,57 @@
+{
+  "source_sha256": "d788b7153922659c92742b45e042eb1208c8184cd02bece3a201f50faf244e2b",
+  "output_sha256": "fdb2671affac202f6208a1a8907e53227628a86e3516c78f9745f731b1354380",
+  "records": 430664,
+  "patterns": 2774,
+  "verified_columns": [
+    "record_id",
+    "source_row",
+    "job_title",
+    "city",
+    "salary_raw",
+    "experience",
+    "education",
+    "company",
+    "company_type",
+    "salary_lower",
+    "salary_upper",
+    "salary_mid",
+    "salary_unit",
+    "pay_months",
+    "salary_status",
+    "is_extra_duplicate"
+  ],
+  "status": {
+    "valid_range": 421212,
+    "unsupported_unit": 9438,
+    "unparsed": 13,
+    "one_sided": 1
+  },
+  "other_units": {
+    "天": 5932,
+    "时": 1930,
+    "月": 1208,
+    "单": 254,
+    "周": 114
+  },
+  "review_selection": {
+    "valid_range": 86,
+    "unsupported_unit": 8,
+    "unparsed": 5,
+    "one_sided": 1
+  },
+  "bonus_count": 49110,
+  "above_p99": 4213,
+  "max_mid": 255.0,
+  "max_rows": [
+    112104,
+    221033,
+    294751,
+    311786,
+    319851,
+    322138,
+    348223,
+    389675,
+    422601
+  ]
+}

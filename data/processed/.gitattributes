@@ -1,0 +1,4 @@
+# Preserve the exact bytes referenced by the data and analysis manifests.
+*.json -text whitespace=cr-at-eol
+*.csv -text whitespace=cr-at-eol
+*.parquet binary

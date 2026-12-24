@@ -1,0 +1,43 @@
+{
+  "analysis_version": "analysis-v1",
+  "schema_version": "1.0",
+  "data_version": "clean-v1",
+  "source_parquet_sha256": "fdb2671affac202f6208a1a8907e53227628a86e3516c78f9745f731b1354380",
+  "scope": "global",
+  "duplicate_policy": "keep_all",
+  "distance_candidates": [
+    "bfbc45b05c5a4425210cd2cb3d84ae09GC",
+    "c9a30a5443d04270fb0f49d437c3376bAy",
+    "9e7afc7cdb61931eb7d2cc8398b80ecfSQ",
+    "6be068c4e74275ca8ed9975805e2f763Em",
+    "2006631955b0aa1d8a3bc1edc55e0754sn",
+    "71f952e353628d7e2f40d40038b09ac2Tn",
+    "e5ebf2752a03d6729cb633770e4eddd7Hd",
+    "39a3d2b8857c48c2443faeacf50ae574Xo",
+    "534952ab1cf024773caddc874099da11qn",
+    "09b8073e6d0a727247e9bbcf43f8e75avx",
+    "357b6e22304e1fba993bb725e5c00276aY",
+    "c7f9349f001ec07fe76d0becea13a18azM",
+    "63c630beb7b2f471af699f711207d28aVY",
+    "769db4ea593ce8f93a093a84ad1baec2OY",
+    "65e915067ec7ca2082c1bfc73ffbc06bhv",
+    "77f94afcb944fea2069092a4c92bab1fzk",
+    "cf8025d88a7ef18800686dbd36ecfae1dF",
+    "d4c894e72cbcba3ee54f16b94c185a4bJB",
+    "1647ffac32b2f51cfbe51f4150246471lB",
+    "0cf5da7bb05dfb15718653637b8df718vT"
+  ],
+  "candidate_rule": "top20 by record count, >=30 valid K salaries; ties by code",
+  "salary_unit": "K",
+  "salary_reference": {
+    "lower": 3.5,
+    "upper": 22.5
+  },
+  "min_salary_samples": 30,
+  "file_sha256": {
+    "job_distance.json": "b0f5ed4f29ab796965183ef449733dddf9e52d74ad147a7463a00991b80eb394",
+    "job_profiles.json": "82ff53806dd9cce2121b84c7244db9582860355dfebb2df2b6e247d6fe1ff192",
+    "region_similarity.json": "5d8eff0655d428391f91dfc30e6c086a346f521871a2f31f173e99bb5e8fb4b8",
+    "region_profiles.json": "c9989984de20d01cda6f1e9617033437ae38a5bf92c1f25da49766e17940b1f2"
+  }
+}

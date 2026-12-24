@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="244" viewBox="0 0 760 244">
+<rect width="100%" height="100%" fill="#f6f9fc"/>
+<g font-family="Microsoft YaHei, sans-serif" font-size="15" fill="#173354">
+<text x="22" y="32" font-weight="bold" font-size="18">同一职位在两地的类别占比</text>
+<text x="22" y="72">S959  gi</text>
+<rect x="195" y="55" rx="4" width="410.0" height="23" fill="#256598"/>
+<text x="615.0" y="72">57.057 %</text>
+<text x="22" y="114">B170  gi</text>
+<rect x="195" y="97" rx="4" width="344.2709426298866" height="23" fill="#118476"/>
+<text x="549.2709426298866" y="114">47.910 %</text>
+<text x="22" y="156">S959  eas</text>
+<rect x="195" y="139" rx="4" width="379.7894736842105" height="23" fill="#256598"/>
+<text x="584.7894736842105" y="156">52.853 %</text>
+<text x="22" y="198">B170  eas</text>
+<rect x="195" y="181" rx="4" width="390.48180741242174" height="23" fill="#118476"/>
+<text x="595.4818074124217" y="198">54.341 %</text>
+</g></svg>

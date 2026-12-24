@@ -1,0 +1,233 @@
+{
+  "data_version": "clean-v1",
+  "analysis_version": "analysis-v1",
+  "source_parquet_sha256": "fdb2671affac202f6208a1a8907e53227628a86e3516c78f9745f731b1354380",
+  "p99": 39.945000000006985,
+  "high_count": 4213,
+  "sensitivity": [
+    {
+      "records": 430664,
+      "valid": 421212,
+      "median": 7.5,
+      "mean": 9.580616530393245
+    },
+    {
+      "records": 430611,
+      "valid": 421160,
+      "median": 7.5,
+      "mean": 9.58054812897711
+    }
+  ],
+  "industry": {
+    "cities": [
+      "F047",
+      "P949"
+    ],
+    "industries": [
+      "type_AWbXKM",
+      "type_BByMdf",
+      "type_BLfSmG",
+      "type_BPRUkx",
+      "type_BmzsHA",
+      "type_CbBLwi",
+      "type_DNepgK",
+      "type_DiAZyX",
+      "type_EALDJm",
+      "type_FdhMSx",
+      "type_FwqxZf",
+      "type_GXFMik",
+      "type_HcIRlZ",
+      "type_HfKfzV",
+      "type_HfjYoW",
+      "type_HtAHwu",
+      "type_Hzhxlm",
+      "type_IWPTYt",
+      "type_LPhcvI",
+      "type_MDYYNy",
+      "type_MPxoTH",
+      "type_MhfbrD",
+      "type_MmKysX",
+      "type_NKZQoO",
+      "type_NzejLx",
+      "type_OGhnqx",
+      "type_PCcrub",
+      "type_PanQpo",
+      "type_PkWZvJ",
+      "type_QHXrbv",
+      "type_QbeiZo",
+      "type_SNJDAt",
+      "type_SgStOb",
+      "type_UUMBcC",
+      "type_WdjlyG",
+      "type_XqvUzw",
+      "type_YOHpQY",
+      "type_YgqIFe",
+      "type_YwwqZR",
+      "type_ZIwauc",
+      "type_ZcPYrP",
+      "type_aAuygy",
+      "type_bMIeXj",
+      "type_bMfEOy",
+      "type_birMPO",
+      "type_cPyqFN",
+      "type_cTQtSq",
+      "type_cVhkbn",
+      "type_fFlUqG",
+      "type_fWnADK",
+      "type_fvIHbx",
+      "type_gtGYMQ",
+      "type_irYhZM",
+      "type_jImIvP",
+      "type_jIzdnZ",
+      "type_kCfcsh",
+      "type_kwzqET",
+      "type_lIjlkP",
+      "type_lOdYUb",
+      "type_lYwbWD",
+      "type_lwxCGv",
+      "type_oAXCMx",
+      "type_oWxwZg",
+      "type_plzlSo",
+      "type_pmgfTy",
+      "type_qGLNuz",
+      "type_qhLBWb",
+      "type_qkdgGE",
+      "type_qnHODO",
+      "type_qrSFSq",
+      "type_ruszQK",
+      "type_sfleWH",
+      "type_uTAWZv",
+      "type_uipXwT",
+      "type_vOhwEs",
+      "type_vrMpBQ",
+      "type_wiXJCA",
+      "type_xKVDuy",
+      "type_xfFBgF",
+      "type_xjtctu",
+      "type_xkGnwk",
+      "type_xvJgzl",
+      "type_yZblEo"
+    ],
+    "all_means": [
+      14.657426299301148,
+      13.192776998597475
+    ],
+    "common_n": [
+      23763,
+      22955
+    ],
+    "common_means": [
+      14.682569540882886,
+      13.199324765846221
+    ],
+    "adjusted": [
+      14.531576168539605,
+      13.39734212703514
+    ]
+  },
+  "strata": [
+    {
+      "job_title": "6be068c4e74275ca8ed9975805e2f763Em",
+      "city": "S959",
+      "education": "GI",
+      "experience": "Eas",
+      "total": 333,
+      "gi": 0.5705705705705706,
+      "eas": 0.5285285285285285,
+      "valid": 112,
+      "quartiles": [
+        7.5,
+        8.5,
+        10.5
+      ]
+    },
+    {
+      "job_title": "6be068c4e74275ca8ed9975805e2f763Em",
+      "city": "B170",
+      "education": "GI",
+      "experience": "Eas",
+      "total": 311,
+      "gi": 0.4790996784565916,
+      "eas": 0.5434083601286174,
+      "valid": 84,
+      "quartiles": [
+        7.5,
+        8.5,
+        10.5
+      ]
+    }
+  ],
+  "concentration": [
+    {
+      "job_title": "bfbc45b05c5a4425210cd2cb3d84ae09GC",
+      "n": 3358,
+      "companies": 3327,
+      "top10_share": 0.00714711137581894
+    },
+    {
+      "job_title": "c9a30a5443d04270fb0f49d437c3376bAy",
+      "n": 2633,
+      "companies": 2593,
+      "top10_share": 0.009115077857956703
+    }
+  ],
+  "distance": {
+    "left": "bfbc45b05c5a4425210cd2cb3d84ae09GC",
+    "right": "c9a30a5443d04270fb0f49d437c3376bAy",
+    "industry": 0.22426165629940417,
+    "region": 0.3079893557895651,
+    "education": 0.2977302560369634,
+    "experience": 0.3244192745804103,
+    "salary": 0.07894736842105263,
+    "total": 0.2466695822254791
+  },
+  "similar_to_F047": {
+    "city": "K115",
+    "similarity": 0.8547298727050233,
+    "total_records": 24608
+  },
+  "or_and": {
+    "filters": {
+      "city": [
+        "F047",
+        "P949"
+      ],
+      "company_type": [
+        "type_BLfSmG"
+      ]
+    },
+    "total_records": 4300,
+    "salary_valid_count": 4048,
+    "salary_median": 20.0
+  },
+  "upper": {
+    "filters": {
+      "education": [
+        "GI"
+      ]
+    },
+    "total_records": 136346,
+    "salary_valid_count": 135420,
+    "salary_median": 7.5
+  },
+  "mixed": {
+    "filters": {
+      "education": [
+        "Gi"
+      ]
+    },
+    "total_records": 13,
+    "salary_valid_count": 0,
+    "salary_median": null
+  },
+  "no_salary": {
+    "filters": {
+      "job_title": [
+        "0008ae287c5be7faaf5d581ba0c9158aQt"
+      ]
+    },
+    "total_records": 1,
+    "salary_valid_count": 0,
+    "salary_median": null
+  }
+}

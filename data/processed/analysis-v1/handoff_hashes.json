@@ -1,0 +1,20 @@
+{
+  "data/processed/analysis-v1/analysis_manifest.json": "064036d1dc9fe4c6b21abc3acf1b1000a63e195820542392e4721332e8db7290",
+  "data/processed/analysis-v1/case_checks.json": "c3090fe1895b9b9a532bdc39a036c8742255ad475be96420896ddd284674451b",
+  "data/processed/analysis-v1/handoff_checks.json": "1d9785f5347a1a166e2e2c366bc9733538aa82e503d2bfb137e19e336f551372",
+  "data/processed/analysis-v1/high_salary_review.csv": "7c5c8422b884bb3d31dbcdcdeb48c8b8e78e94db68a20909726e9901d63c2638",
+  "data/processed/analysis-v1/job_distance.json": "b0f5ed4f29ab796965183ef449733dddf9e52d74ad147a7463a00991b80eb394",
+  "data/processed/analysis-v1/job_index.csv": "5d727376c918aeffb071db4a615d26ba9a0cceda99a4900fb96151fb26fe6db3",
+  "data/processed/analysis-v1/job_profiles.json": "82ff53806dd9cce2121b84c7244db9582860355dfebb2df2b6e247d6fe1ff192",
+  "data/processed/analysis-v1/region_profiles.json": "c9989984de20d01cda6f1e9617033437ae38a5bf92c1f25da49766e17940b1f2",
+  "data/processed/analysis-v1/region_similarity.json": "5d8eff0655d428391f91dfc30e6c086a346f521871a2f31f173e99bb5e8fb4b8",
+  "data/processed/analysis-v1/salary_review_queue.csv": "6d257cd6b62adcf695f4a0c0190ce5c41ab7ebd57f66f039ae77399056f751e2",
+  "data/processed/analysis-v1/source_audit.json": "b7a412a26df3342d3d082a2d5eab39da51231809e463272f44ff90d595a36258",
+  "data/processed/analysis-v1/source_sample.json": "fa8b3de735bfa39e09b18d5cd1c9e722b45bdb44f36c68806869b1f7d2be38d7",
+  "data/processed/clean-v1/jobs_clean.parquet": "fdb2671affac202f6208a1a8907e53227628a86e3516c78f9745f731b1354380",
+  "data/processed/clean-v1/manifest.json": "64c6ed824c23c6fd49f9aa090052c50c5cca636e5e342e3bb578b932c3ae528a",
+  "data/processed/clean-v1/quality_report.json": "52f621f75ed859346872e14b8def471fe0e02bcbc58a10901cc05e17208c3df2",
+  "data/processed/clean-v1/reference_checks.json": "a85e6cd11d5a20d3bc0975a47a993e380a90da38b3b92686b89f7da1dd26dc55",
+  "data/processed/clean-v1/salary_patterns.csv": "a85aefe78efc8787ae4d10e50c3b01f68a5796d618fc0c42dafff501551d777c",
+  "data/processed/clean-v1/sample_records.json": "8bbf34f96d7e02f01676ab47250b40bd9e9bba51ca8385d558bfdcd4c9682740"
+}

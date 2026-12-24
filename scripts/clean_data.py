@@ -4,11 +4,14 @@ import argparse
 import hashlib
 import json
 import re
+import math
 from datetime import datetime, timezone
 import pandas as pd
 
 FIELDS = ['job_title','city','salary','experience','education','company','company_type']
 STATUS = ['valid_range','missing','unparsed','invalid_range','unsupported_unit','one_sided']
+
+RULES = json.loads((Path(__file__).resolve().parents[1]/'config/cleaning_rules.json').read_text(encoding='utf8'))['salary_rules']
 
 def parse_salary(value):
     result = dict(salary_lower=None,salary_upper=None,salary_mid=None,
@@ -17,24 +20,26 @@ def parse_salary(value):
         result['salary_status']='missing'
         return result
     text = str(value).strip()
-    suffix = re.search(r'[·•]\s*(\d+)薪$',text)
+    suffix = re.search(RULES['suffix'],text)
     if suffix:
         result['pay_months']=int(suffix[1])
         if result['pay_months'] <= 0:
             result['salary_status']='invalid_range'
             return result
         text=text[:suffix.start()].strip()
-    match = re.fullmatch(r'(-?\d+(?:\.\d+)?)\s*[-~～]\s*(-?\d+(?:\.\d+)?)\s*[Kk]',text)
+    match = re.fullmatch(RULES['range'],text)
     if match:
         lo,hi=map(float,match.groups())
         result.update(salary_lower=lo,salary_upper=hi,salary_unit='K')
-        if 0 < lo <= hi:
+        if not math.isfinite(lo+hi):
+            result.update(salary_lower=None,salary_upper=None,salary_status="invalid_range")
+        elif 0 < lo <= hi:
             result.update(salary_mid=(lo+hi)/2,salary_status='valid_range')
         else:
             result['salary_status']='invalid_range'
-    elif re.search(r'元|万|/天|/时|/年|每天|每小时',text):
+    elif re.search(RULES['other'],text):
         result.update(salary_unit='other',salary_status='unsupported_unit')
-    elif re.fullmatch(r'\d+(?:\.\d+)?[Kk](?:以上|以下|起)?',text):
+    elif re.fullmatch(RULES['single'],text):
         result.update(salary_unit='K',salary_status='one_sided')
     return result
 

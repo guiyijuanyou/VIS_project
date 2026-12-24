@@ -1,0 +1,393 @@
+{
+  "data_version": "clean-v1",
+  "source_parquet_sha256": "fdb2671affac202f6208a1a8907e53227628a86e3516c78f9745f731b1354380",
+  "AC-03": {
+    "filters": {
+      "city": [
+        "F047",
+        "P949"
+      ],
+      "company_type": [
+        "type_BLfSmG"
+      ]
+    },
+    "items": [
+      {
+        "city": "F047",
+        "total_records": 2638,
+        "company_count": 1235,
+        "salary_valid_count": 2436,
+        "small_sample": false,
+        "salary": {
+          "min": 1.5,
+          "q1": 12.5,
+          "median": 20.5,
+          "q3": 30.0,
+          "max": 150.0
+        }
+      },
+      {
+        "city": "P949",
+        "total_records": 1662,
+        "company_count": 832,
+        "salary_valid_count": 1612,
+        "small_sample": false,
+        "salary": {
+          "min": 3.5,
+          "q1": 10.5,
+          "median": 18.0,
+          "q3": 30.0,
+          "max": 150.0
+        }
+      }
+    ]
+  },
+  "AC-06": {
+    "filters": {
+      "education": [
+        "Gi"
+      ]
+    },
+    "items": [
+      {
+        "city": "B170",
+        "total_records": 3,
+        "company_count": 3,
+        "salary_valid_count": 0,
+        "small_sample": true,
+        "salary": null
+      },
+      {
+        "city": "F047",
+        "total_records": 1,
+        "company_count": 1,
+        "salary_valid_count": 0,
+        "small_sample": true,
+        "salary": null
+      },
+      {
+        "city": "F379",
+        "total_records": 1,
+        "company_count": 1,
+        "salary_valid_count": 0,
+        "small_sample": true,
+        "salary": null
+      },
+      {
+        "city": "H442",
+        "total_records": 1,
+        "company_count": 1,
+        "salary_valid_count": 0,
+        "small_sample": true,
+        "salary": null
+      },
+      {
+        "city": "S542",
+        "total_records": 1,
+        "company_count": 1,
+        "salary_valid_count": 0,
+        "small_sample": true,
+        "salary": null
+      },
+      {
+        "city": "S959",
+        "total_records": 1,
+        "company_count": 1,
+        "salary_valid_count": 0,
+        "small_sample": true,
+        "salary": null
+      },
+      {
+        "city": "V932",
+        "total_records": 3,
+        "company_count": 3,
+        "salary_valid_count": 0,
+        "small_sample": true,
+        "salary": null
+      },
+      {
+        "city": "Y232",
+        "total_records": 1,
+        "company_count": 1,
+        "salary_valid_count": 0,
+        "small_sample": true,
+        "salary": null
+      },
+      {
+        "city": "Y633",
+        "total_records": 1,
+        "company_count": 1,
+        "salary_valid_count": 0,
+        "small_sample": true,
+        "salary": null
+      }
+    ]
+  },
+  "AC-09": {
+    "job_titles": [
+      "bfbc45b05c5a4425210cd2cb3d84ae09GC",
+      "c9a30a5443d04270fb0f49d437c3376bAy"
+    ],
+    "matrix": [
+      [
+        0.0,
+        0.2466695822254791
+      ],
+      [
+        0.2466695822254791,
+        0.0
+      ]
+    ],
+    "components": [
+      {
+        "left": "bfbc45b05c5a4425210cd2cb3d84ae09GC",
+        "right": "c9a30a5443d04270fb0f49d437c3376bAy",
+        "industry": 0.22426165629940417,
+        "region": 0.3079893557895651,
+        "education": 0.2977302560369634,
+        "experience": 0.3244192745804103,
+        "salary": 0.07894736842105263,
+        "total": 0.2466695822254791
+      }
+    ],
+    "method": {
+      "name": "mean_total_variation_and_salary",
+      "version": "1.0",
+      "dimensions": [
+        "industry",
+        "region",
+        "education",
+        "experience",
+        "salary"
+      ],
+      "weights": {
+        "industry": 0.2,
+        "region": 0.2,
+        "education": 0.2,
+        "experience": 0.2,
+        "salary": 0.2
+      },
+      "salary_reference": {
+        "lower": 3.5,
+        "upper": 22.5
+      },
+      "reference_scope": "global",
+      "min_salary_samples": 30
+    },
+    "analysis_version": "analysis-v1"
+  },
+  "AC-10": {
+    "city": "F047",
+    "items": [
+      {
+        "city": "K115",
+        "similarity": 0.8547298727050233,
+        "total_records": 24608
+      },
+      {
+        "city": "Y633",
+        "similarity": 0.8348862777998309,
+        "total_records": 23767
+      },
+      {
+        "city": "B170",
+        "similarity": 0.8331628509925431,
+        "total_records": 23792
+      },
+      {
+        "city": "P949",
+        "similarity": 0.8300367800218625,
+        "total_records": 24682
+      },
+      {
+        "city": "O198",
+        "similarity": 0.8268906805972333,
+        "total_records": 22958
+      }
+    ],
+    "method": "1-TV，基于全局行业发布结构，不含薪资，不随筛选重算",
+    "analysis_version": "analysis-v1"
+  },
+  "h2_records": [
+    {
+      "record_id": "d788b7153922:second_data:383250",
+      "source_row": 383250,
+      "job_title": "143594a38184724594778ca447bc06fcwe",
+      "city": "S959",
+      "salary_raw": "6K以上",
+      "experience": "EdD",
+      "education": "Gx",
+      "company": "company_145044",
+      "company_type": "type_xKVDuy",
+      "salary_lower": null,
+      "salary_upper": null,
+      "salary_mid": null,
+      "salary_unit": "K",
+      "pay_months": null,
+      "salary_status": "one_sided",
+      "is_extra_duplicate": false
+    },
+    {
+      "record_id": "d788b7153922:second_data:34",
+      "source_row": 34,
+      "job_title": "b8669424da8b95157074ea3f02a72785ZQ",
+      "city": "K445",
+      "salary_raw": "面议",
+      "experience": "Eby",
+      "education": "Gx",
+      "company": "company_993713",
+      "company_type": "type_CbBLwi",
+      "salary_lower": null,
+      "salary_upper": null,
+      "salary_mid": null,
+      "salary_unit": null,
+      "pay_months": null,
+      "salary_status": "unparsed",
+      "is_extra_duplicate": false
+    },
+    {
+      "record_id": "d788b7153922:second_data:16",
+      "source_row": 16,
+      "job_title": "a112799028b4e7fedc2d3e2ad7462a97eB",
+      "city": "K445",
+      "salary_raw": "15-20元/时",
+      "experience": "EdD",
+      "education": "GI",
+      "company": "company_734375",
+      "company_type": "type_uTAWZv",
+      "salary_lower": null,
+      "salary_upper": null,
+      "salary_mid": null,
+      "salary_unit": "other",
+      "pay_months": null,
+      "salary_status": "unsupported_unit",
+      "is_extra_duplicate": false
+    },
+    {
+      "record_id": "d788b7153922:second_data:2",
+      "source_row": 2,
+      "job_title": "e6f7b3df750c0155107f4aba490189caHn",
+      "city": "K445",
+      "salary_raw": "5-6K",
+      "experience": "EdD",
+      "education": "GI",
+      "company": "company_623498",
+      "company_type": "type_BLfSmG",
+      "salary_lower": 5.0,
+      "salary_upper": 6.0,
+      "salary_mid": 5.5,
+      "salary_unit": "K",
+      "pay_months": null,
+      "salary_status": "valid_range",
+      "is_extra_duplicate": false
+    },
+    {
+      "record_id": "d788b7153922:second_data:257618",
+      "source_row": 257618,
+      "job_title": "6584152d03a7aaa9afff14bdad35356aKK",
+      "city": "Y633",
+      "salary_raw": "120-150元/天",
+      "experience": "Eby",
+      "education": "GP",
+      "company": "company_422794",
+      "company_type": "type_IWPTYt",
+      "salary_lower": null,
+      "salary_upper": null,
+      "salary_mid": null,
+      "salary_unit": "other",
+      "pay_months": null,
+      "salary_status": "unsupported_unit",
+      "is_extra_duplicate": true
+    },
+    {
+      "record_id": "d788b7153922:second_data:112104",
+      "source_row": 112104,
+      "job_title": "509fc26050f1433dd9baf56cfe91c111vF",
+      "city": "F047",
+      "salary_raw": "250-260K",
+      "experience": "EaZ",
+      "education": "GZ",
+      "company": "company_304358",
+      "company_type": "type_irYhZM",
+      "salary_lower": 250.0,
+      "salary_upper": 260.0,
+      "salary_mid": 255.0,
+      "salary_unit": "K",
+      "pay_months": null,
+      "salary_status": "valid_range",
+      "is_extra_duplicate": false
+    },
+    {
+      "record_id": "d788b7153922:second_data:3",
+      "source_row": 3,
+      "job_title": "a3202d97cc6cef462c3e13473afdd30axs",
+      "city": "K445",
+      "salary_raw": "15-30K·15薪",
+      "experience": "EdD",
+      "education": "Gx",
+      "company": "company_728898",
+      "company_type": "type_NKZQoO",
+      "salary_lower": 15.0,
+      "salary_upper": 30.0,
+      "salary_mid": 22.5,
+      "salary_unit": "K",
+      "pay_months": 15,
+      "salary_status": "valid_range",
+      "is_extra_duplicate": false
+    },
+    {
+      "record_id": "d788b7153922:second_data:4",
+      "source_row": 4,
+      "job_title": "02833b5e80d1bedec819210bc4b3ea26WV",
+      "city": "K445",
+      "salary_raw": "5-8K",
+      "experience": "EdD",
+      "education": "GI",
+      "company": "company_653468",
+      "company_type": "type_BPRUkx",
+      "salary_lower": 5.0,
+      "salary_upper": 8.0,
+      "salary_mid": 6.5,
+      "salary_unit": "K",
+      "pay_months": null,
+      "salary_status": "valid_range",
+      "is_extra_duplicate": false
+    },
+    {
+      "record_id": "d788b7153922:second_data:5",
+      "source_row": 5,
+      "job_title": "ad1ef9fc91583a99747340c810ba7eb2nV",
+      "city": "K445",
+      "salary_raw": "4-7K·13薪",
+      "experience": "EdD",
+      "education": "GI",
+      "company": "company_387472",
+      "company_type": "type_NKZQoO",
+      "salary_lower": 4.0,
+      "salary_upper": 7.0,
+      "salary_mid": 5.5,
+      "salary_unit": "K",
+      "pay_months": 13,
+      "salary_status": "valid_range",
+      "is_extra_duplicate": false
+    },
+    {
+      "record_id": "d788b7153922:second_data:6",
+      "source_row": 6,
+      "job_title": "0d8ddc02b14ab0c4998cc33cb729b85ccn",
+      "city": "K445",
+      "salary_raw": "8-12K",
+      "experience": "Eqh",
+      "education": "Gx",
+      "company": "company_712558",
+      "company_type": "type_QbeiZo",
+      "salary_lower": 8.0,
+      "salary_upper": 12.0,
+      "salary_mid": 10.0,
+      "salary_unit": "K",
+      "pay_months": null,
+      "salary_status": "valid_range",
+      "is_extra_duplicate": false
+    }
+  ]
+}
