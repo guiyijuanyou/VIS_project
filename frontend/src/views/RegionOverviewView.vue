@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { computed, ref, watch, nextTick } from 'vue'
 import { api } from '@/api/endpoints'
 import { useAsyncQuery } from '@/composables/useAsyncQuery'
 import { useFilterStore } from '@/stores/filter'
-import { formatCount } from '@/utils/format'
+import { formatCount, formatNumber } from '@/utils/format'
 import PageHeader from '@/components/PageHeader.vue'
 import ChartContainer from '@/components/ChartContainer.vue'
 import OverviewCards from '@/components/OverviewCards.vue'
-import RegionScatter from '@/components/RegionScatter.vue'
+import RegionDensity from '@/components/RegionDensity.vue'
 import RegionCompare from '@/components/RegionCompare.vue'
 import SimilarRegions from '@/components/SimilarRegions.vue'
 import StateBlock from '@/components/StateBlock.vue'
@@ -17,7 +18,11 @@ import RegionRanking from '@/components/RegionRanking.vue'
 import MarketCharts from '@/components/MarketCharts.vue'
 import { useSource } from '@/utils/baseline'
 
-const scatter = ref(false)
+const density = ref(useRoute().query.view === 'density')
+function showDensity() {
+  density.value = true
+  void nextTick(() => document.querySelector('#density')?.closest('section.chart')?.scrollIntoView({block:'start'}))
+}
 const source = useSource()
 const store = useFilterStore()
 const overview = useAsyncQuery(signal => api.overview(store.filters, signal))
@@ -34,7 +39,11 @@ watch(() => store.queryKey, () => {
 watch(reference, () => { void similar.run() }, { immediate: true })
 
 const rows = computed(() => regions.data.value?.items ?? [])
-const hasQuotes = computed(() => rows.value.some(row => row.salary?.median != null))
+watch(rows, items => {
+  if (density.value && items.length) showDensity()
+}, { once:true })
+const leader = computed(() => rows.value.reduce<(typeof rows.value)[number] | null>(
+  (best,r) => !best || r.total_records > best.total_records ? r : best, null))
 const otherCities = computed(() => {
   const matched = new Set(rows.value.map(row => row.city))
   return store.meta?.filter_options.city.filter(item => !matched.has(item.value)) ?? []
@@ -53,40 +62,40 @@ function changeReference(event: Event) {
 </script>
 
 <template>
-  <PageHeader title="地区招聘概览">
-    <template #actions>
-      <span v-if="rows.length" class="coverage num">覆盖 {{ rows.length }} 个地区</span>
-    </template>
-  </PageHeader>
-
+  <PageHeader title="招聘总览" class="visually-hidden" />
   <StateBlock :status="overview.status.value" :error="overview.error.value" @retry="overview.run">
     <OverviewCards v-if="overview.data.value" :overview="overview.data.value" />
   </StateBlock>
 
+  <div v-if="leader && overview.data.value" class="insight summary-line">
+    <span><b>{{leader.city}}</b> 发布量居首，共 <b>{{formatCount(leader.total_records)}}</b> 条。
+      <template v-if="leader.salary?.median != null">报价中位数为 <b>{{formatNumber(leader.salary.median)}} K</b>{{leader.small_sample?'（小样本）':''}}。</template>
+    </span>
+    <span>当前覆盖 {{rows.length}} 个地区</span>
+  </div>
+
   <ChartContainer
-    :title="scatter ? '发布量与报价分布' : '地区对照表'"
-    :hint="!scatter ? '点击行加入或移出比较，最多选择四个地区。' : hasQuotes ? '圆点越大，有效报价越多。点击圆点可加入或移出比较。' : ''"
+    :title="density ? '发布量与报价分布' : '地区对照表'"
+    :hint="density ? '点击色块查看地区，点击名单中的行加入比较。默认展开地区最多的格子。' : '点击行加入或移出比较，最多选择四个地区。'"
   >
     <template #meta>
-      <button class="btn" @click="scatter=!scatter">{{ scatter ? '返回地区对照表' : '查看散点图' }}</button>
-    </template>
-    <StateBlock :status="regions.status.value" :error="regions.error.value" @retry="regions.run">
-      <div v-if="scatter && hasQuotes" class="legend">
-        <span>有效报价 ≥ {{ store.sampleThreshold }} 条</span>
-        <span>小样本（少于 {{ store.sampleThreshold }} 条）</span>
+      <div class="switcher">
+        <button :aria-pressed="!density" @click="density=false">地区对照表</button>
+        <button :aria-pressed="density" @click="showDensity">分布热力图</button>
       </div>
-      <RegionRanking v-if="!scatter && rows.length" :rows="rows" :median="overview.data.value?.salary_median" />
-      <RegionScatter
-        v-else-if="rows.length"
-        :items="rows"
-        :selected="store.compareRegions"
-        :median="overview.data.value?.salary_median"
-        @toggle="store.toggleCompareRegion"
-      />
+    </template>
+    <div v-if="store.compareRegions.length" class="selection">
+      <button v-for="c in store.compareRegions" :key="c" class="btn" :aria-label="'移出比较 '+c" @click="store.toggleCompareRegion(c)">{{c}} ×</button>
+      <span v-if="store.compareRegions.length===4">再选将替换首位</span>
+      <router-link class="btn btn--primary" to="/evidence">查看对比 →</router-link>
+    </div>
+    <StateBlock :status="regions.status.value" :error="regions.error.value" @retry="regions.run">
+      <RegionRanking v-if="!density && rows.length" :rows="rows" :median="overview.data.value?.salary_median" />
+      <RegionDensity v-else-if="rows.length" :items="rows" />
       <EmptyState v-else title="没有匹配的地区记录" hint="请放宽条件或清除筛选。" />
     </StateBlock>
   </ChartContainer>
-  <MarketCharts v-if="source && store.onlyCities && rows.length" />
+  <MarketCharts :median="overview.data.value?.salary_median" v-if="source && store.onlyCities && rows.length" />
   <p v-else-if="source && rows.length" class="chart-note">仅按地区筛选时可查看行业结构和报价直方图。</p>
 
   <ChartContainer v-if="regions.status.value === 'success'" title="地区比较">
@@ -126,7 +135,7 @@ function changeReference(event: Event) {
     </template>
     <StateBlock
       :status="similar.status.value"
-      :error="similar.error.value"
+      :error="similar.error.value" algorithm="相似地区"
       :empty="!similar.data.value"
       empty-title="请选择参照地区"
       empty-text="在上方点选一个地区，即可查看与它相似的地区。"
@@ -138,17 +147,14 @@ function changeReference(event: Event) {
 </template>
 
 <style scoped>
-.coverage,
 .comparison,
-.reference,
-.legend {
+.reference {
   color: var(--color-text-secondary);
   font-size: var(--text-sm);
 }
 
 .comparison,
-.reference,
-.legend {
+.reference {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -160,22 +166,8 @@ function changeReference(event: Event) {
   max-width: 100%;
 }
 
-.legend {
-  gap: var(--space-1) var(--space-5);
-  font-size: var(--text-xs);
-}
-
-.legend span::before {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 7px;
-  border-radius: 50%;
-  background: var(--color-brand);
-  content: '';
-}
-
-.legend span:last-child::before {
-  background: var(--color-warning);
-}
+.summary-line,.selection { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.summary-line { justify-content:space-between; margin:-6px 0 0; }
+.selection { margin-bottom:14px; font-size:13px; }
+.selection a { margin-left:auto; }
 </style>

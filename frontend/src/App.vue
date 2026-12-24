@@ -50,7 +50,7 @@ const source = computed(() => {
   padding-inline: var(--gutter);
 }
 main {
-  padding-block: var(--space-7) var(--space-8);
+  padding-block: var(--space-4) var(--space-8);
   min-height: calc(100vh - var(--topbar-height) - 80px);
 }
 .notice {
@@ -60,7 +60,7 @@ main {
 }
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--rail-width);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--column-gap);
 }
@@ -68,7 +68,7 @@ main {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  gap: var(--space-6);
+  gap: 16px;
 }
 footer {
   display: flex;

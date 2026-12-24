@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('/node_modules/zrender/')) return 'zrender'
+          if (id.includes('/node_modules/zrender/')) return 'echarts'
           if (id.includes('/node_modules/echarts/')) return 'echarts'
         },
       },

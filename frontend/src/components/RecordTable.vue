@@ -12,6 +12,9 @@ import type { DataTableColumn } from './table-types'
 import Pagination from './Pagination.vue'
 import Tag from './Tag.vue'
 
+import { useJobCodes } from '@/utils/baseline'
+const { label: jobLabel, summary } = useJobCodes()
+const technical = ref(false)
 const store = useFilterStore()
 const page = ref(1)
 const pageSize = 20
@@ -48,6 +51,22 @@ const labels = {
   salary_lower: '下界', salary_upper: '上界', salary_mid: '中点', pay_months: '计薪月数',
   is_extra_duplicate: '额外重复',
 } satisfies Record<keyof RecordItem, string>
+function download() {
+  if (!response.value) return
+  const keys = Object.keys(labels) as (keyof RecordItem)[]
+  const csvCell = (v: unknown) => {
+    const s = String(v ?? '')
+    const safe = /^[\s]*[=+\-@]/.test(s) ? "'" + s : s
+    return '"' + safe.replaceAll('"','""') + '"'
+  }
+  const lines = [keys.join(','), ...response.value.items.map(row => keys.map(k => csvCell(row[k])).join(','))]
+  const url = URL.createObjectURL(new Blob(['\ufeff'+lines.join('\r\n')], {type:'text/csv;charset=utf-8'}))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'records-'+store.dataVersion+'-'+page.value+'.csv'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url),1000)
+}
 function inspect(row: RecordItem) {
   selected.value = row
   details.value?.showModal()
@@ -57,12 +76,16 @@ function inspect(row: RecordItem) {
 <template>
   <StateBlock :status="query.status.value" :error="query.error.value" @retry="query.run">
     <template v-if="response">
+      <div class="actions">
+        <button class="btn" @click="technical=!technical">{{technical?'精简列':'显示技术字段'}}</button>
+        <button class="btn" @click="download">导出本页 CSV</button>
+      </div>
       <Pagination :page="response.page" :page-size="response.page_size" :total="response.total" :max-page="maxPage" @change="go" />
-      <DataTable v-if="response.items.length" class="records" :columns="columns" :rows="response.items" :row-key="row => row.record_id">
+      <DataTable v-if="response.items.length" class="records" :columns="technical ? columns : columns.filter(c=>c.key!=='is_extra_duplicate')" :rows="response.items" :row-key="row => row.record_id">
         <template #cell="{ row, column }">
           <button v-if="column.key === 'source_row'" class="row-link num" type="button"
             :aria-label="'查看来源行 ' + row.source_row" @click="inspect(row)">{{ row.source_row }}</button>
-          <span v-else-if="column.key === 'job_title'" class="mono" :title="row.job_title">{{ row.job_title ? shortLabel(row.job_title, 12) : '—' }}</span>
+          <span v-else-if="column.key === 'job_title'" class="mono" :title="row.job_title">{{ row.job_title ? shortLabel(jobLabel(row.job_title), 12) : '—' }}</span>
           <template v-else-if="column.key === 'salary_mid'">
             {{ row.salary_mid == null ? '—' : row.salary_mid + ' ' + row.salary_unit }}
           </template>
@@ -83,7 +106,7 @@ function inspect(row: RecordItem) {
       <h2 id="record-heading">来源行 {{ selected?.source_row }} <small>{{ store.dataVersion }}</small></h2>
       <button class="btn" type="button" autofocus @click="details?.close()">关闭</button>
     </header>
-    <p class="chart-note">{{ store.summary }} · 空值以 — 表示</p>
+    <p class="chart-note">{{ summary }} · 空值以 — 表示</p>
     <dl v-if="selected">
       <div v-for="(label, key) in labels" :key="key" :class="{ wide: ['record_id', 'job_title', 'salary_status', 'salary_raw'].includes(key) }">
         <dt>{{ label }}</dt>
@@ -98,6 +121,8 @@ function inspect(row: RecordItem) {
 </template>
 
 <style scoped>
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+.records :deep(tbody tr:nth-child(even) td){background:#f6f9fb}
 .records { margin-top: var(--space-3); max-height: calc(13 * var(--row-height) + 1px); }
 .records :deep(.dt tr > :first-child) {
   position: sticky;

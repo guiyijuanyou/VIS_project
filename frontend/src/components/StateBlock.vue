@@ -11,6 +11,7 @@ withDefaults(
   defineProps<{
     status: QueryStatus
     error?: string
+    algorithm?: string
     empty?: boolean
     emptyText?: string
     emptyTitle?: string
@@ -28,6 +29,10 @@ withDefaults(
 
 <template>
   <LoadingState v-if="status === 'loading'" :label="loadingText" />
+  <div v-else-if="status === 'error' && algorithm && error.includes('DATA_NOT_READY')" class="insight" role="status">
+    {{algorithm}}暂不可用。其他图表与明细可正常查看。
+    <button class="btn" @click="$emit('retry')">重试</button>
+  </div>
   <ErrorState v-else-if="status === 'error'" :message="error" @retry="$emit('retry')" />
   <EmptyState v-else-if="status === 'success' && empty" :title="emptyTitle" :hint="emptyText" />
   <slot v-else />

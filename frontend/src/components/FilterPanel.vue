@@ -7,9 +7,9 @@ import { useAsyncQuery } from '@/composables/useAsyncQuery'
 import Tag from './Tag.vue'
 
 import { useJobCodes } from '@/utils/baseline'
-const { label, resolve } = useJobCodes()
+const { label, resolve, summary } = useJobCodes()
 const store = useFilterStore()
-const expanded = ref(false)
+const expanded = ref(window.innerWidth > 960 && window.innerHeight >= 850)
 const jobText = ref('')
 const jobs = useAsyncQuery(signal => api.jobOptions(resolve(jobText.value.trim()), 1, 20, signal))
 const jobChoices = computed(() => jobs.data.value?.items ?? [])
@@ -58,15 +58,15 @@ function clearRange() {
         <svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
           <path d="M2 6h4m4 0h8M2 14h8m4 0h4"/><circle cx="8" cy="6" r="2"/><circle cx="12" cy="14" r="2"/>
         </svg>
-        分析条件 <span v-if="store.activeCount" class="num">{{ store.activeCount }} 项</span></h2>
+        分析条件 <small>多选 · 区分大小写</small> <span v-if="store.activeCount" class="num">{{ store.activeCount }} 项</span></h2>
       <button class="btn btn--ghost expand" type="button" :aria-expanded="expanded" @click="expanded = !expanded">
         {{ expanded ? '收起' : '展开筛选' }}
       </button>
       <button class="btn btn--ghost" type="button" :disabled="!store.activeCount && !dirty && !jobText" @click="store.resetFilters()">清除筛选</button>
     </header>
-    <p v-if="store.activeCount && !expanded" class="summary" :title="store.summary">{{ store.summary }}</p>
-    <div class="groups" :class="{ expanded }">
-      <p class="note">每项可多选，不同项须同时满足。<br />代码区分大小写。</p>
+    <p v-if="store.activeCount && !expanded" class="summary" :title="summary">{{ summary }}</p>
+    <div v-show="expanded" class="groups" :class="{ expanded }">
+
       <section v-for="key in dimensions" :key="key" class="group">
         <label :for="'filter-' + key">{{ dimensionNames[key] }}<span class="visually-hidden">代码</span></label>
         <div v-if="store.filters[key].length" class="selected">
@@ -77,7 +77,7 @@ function clearRange() {
         <span v-if="store.filters[key].length >= 50" class="note">已选满 50 项，请先移除部分代码。</span>
         <template v-else-if="key === 'job_title'">
           <form @submit.prevent="addJob">
-            <input id="filter-job_title" v-model="jobText" class="field" list="job-choices" placeholder="原代码或候选编号" autocomplete="off" />
+            <input id="filter-job_title" v-model="jobText" class="field" list="job-choices" placeholder="原码或编号" autocomplete="off" />
             <datalist id="job-choices">
               <option v-for="job in jobChoices" :key="job.job_title" :value="job.job_title">{{ label(job.job_title, job.label) }}</option>
             </datalist>
@@ -112,17 +112,20 @@ function clearRange() {
 
 <style scoped>
 .filter {
-  position: sticky;
+  position: static;
+  order:-1;
   top: calc(var(--topbar-height) + var(--space-6));
   padding: 0 2px 2px var(--column-gap);
   margin: 0 -2px -2px 0;
-  max-height: calc(100dvh - var(--topbar-height) - var(--space-8));
+  max-height: none;
   border-left: 1px solid var(--color-border);
   min-width: 0;
 }
 .filter__head, form, h2 { display: flex; align-items: center; gap: var(--space-2); }
 .filter__head { justify-content: space-between; }
 h2 { font-size: var(--text-lg); }
+small {font-size:12px;font-weight:400;color:#526777}
+@media(max-width:650px){small{display:none}}
 h2 span { font-size: var(--text-xs); color: var(--color-brand); }
 .filter__head .btn { padding: 0; background: transparent; }
 .filter__head .btn:not(:disabled):hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -139,7 +142,20 @@ select.chosen { color: var(--color-brand); }
 .btn { flex: none; padding: 0 10px; }
 .clear, button.note { border: 0; background: none; font-size: var(--text-xs); color: var(--color-brand); }
 [role="alert"] { color: var(--color-negative); font-size: var(--text-sm); }
-.expand, .summary { display: none; }
+.expand { display:inline-flex; margin-left:auto; }
+.summary { overflow-wrap:anywhere }
+@media (min-width:961px) {
+  .workspace .filter { margin:0; padding:8px 16px 10px; overflow:visible; }
+  .filter__head .btn { min-height:28px; }
+  h2 { font-size:15px; }
+  .groups { grid-template-columns:1fr 1fr 1.45fr 1fr 1fr minmax(230px,1.7fr); gap:12px; align-items:start; margin-top:4px; }
+  .groups > .note { display:none; }
+  .salary { padding:0; margin:0; border:0; }
+  .selected { order:3; }
+  .salary .note { line-height:1.15; }
+}
+@media (min-width:961px) and (max-width:1130px) { .groups { grid-template-columns:1fr 1fr 1.5fr; } }
+
 @media (max-width: 960px) {
   .filter {
     position: static;

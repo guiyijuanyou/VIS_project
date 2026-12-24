@@ -20,6 +20,10 @@ import { useJobCodes } from '@/utils/baseline'
 const router = useRouter()
 const { label, resolve } = useJobCodes()
 const store = useFilterStore()
+const recent = ref<string[]>([])
+watch(() => store.focusJob, code => {
+  if (code) recent.value = [code, ...recent.value.filter(x => x !== code)].slice(0, 4)
+}, { immediate: true })
 const keyword = ref('')
 const search = ref('')
 const page = ref(1)
@@ -73,7 +77,7 @@ watch(() => [...store.compareJobs], () => void distanceQuery.run(), { immediate:
 </script>
 
 <template>
-  <PageHeader title="职位画像与差异" subtitle="查看单个职位的发布结构和报价分布，比较不同职位的差异。">
+  <PageHeader title="职位画像" subtitle="查看单个职位的发布结构和报价分布，比较不同职位的差异。">
     <template #actions>
       <button class="btn btn--ghost" type="button" @click="comparison?.scrollIntoView()">比较职位 ↓</button>
     </template>
@@ -84,6 +88,13 @@ watch(() => [...store.compareJobs], () => void distanceQuery.run(), { immediate:
       <SearchInput v-model="keyword" placeholder="输入完整或部分职位代码" width="100%" @submit="loadOptions()" />
       <button v-if="search" class="btn btn--ghost" type="button" @click="keyword = ''; loadOptions()">查看全部</button>
     </template>
+    <div class="shortcuts" v-if="store.dataVersion==='clean-v1'">
+      案例职位
+      <button v-for="id in ['J071361','J126964','J133523']" :key="id" @click="store.setFocusJob(resolve(id))">{{id}}</button>
+      <template v-if="recent.length>1">最近查看
+        <button v-for="code in recent.slice(1)" :key="code" :title="code" @click="store.setFocusJob(code)">{{shortLabel(label(code),12)}}</button>
+      </template>
+    </div>
     <StateBlock
       :status="optionsQuery.status.value" :error="optionsQuery.error.value"
       :empty="!options?.items.length" empty-title="没有匹配的职位"
@@ -148,14 +159,14 @@ watch(() => [...store.compareJobs], () => void distanceQuery.run(), { immediate:
           </button>
         </div>
         <div v-if="store.compareJobs.length" class="order">
-          <span>已选顺序　<span class="mono">{{ store.compareJobs.join(' → ') }}</span></span>
+          <span>已选顺序　<span class="mono">{{ store.compareJobs.map(code => label(code)).join(' → ') }}</span></span>
           <button v-if="store.compareJobs.length > 1" class="btn" type="button" @click="store.compareJobs.reverse()">反转顺序</button>
           <button class="btn btn--ghost" type="button" @click="store.compareJobs = []">清空比较</button>
         </div>
         <p v-if="store.compareJobs.length === 4" class="chart-note">继续选择将替换列表首项。</p>
         <p v-if="store.compareJobs.length === 1" class="chart-note">再选一个候选职位即可查看差异。</p>
         <StateBlock v-if="store.compareJobs.length >= 2"
-          :status="distanceQuery.status.value" :error="distanceQuery.error.value" @retry="distanceQuery.run()"
+          :status="distanceQuery.status.value" :error="distanceQuery.error.value" algorithm="职位差异度矩阵" @retry="distanceQuery.run()"
         >
           <DistanceMatrix v-if="distance" :data="distance" :candidates="candidates" />
         </StateBlock>
@@ -165,6 +176,9 @@ watch(() => [...store.compareJobs], () => void distanceQuery.run(), { immediate:
 </template>
 
 <style scoped>
+.shortcuts { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; color:#526776; font-size:13px }
+.shortcuts button { border:0; border-radius:6px; padding:5px 10px; color:#125a55; background:#eaf6f3 }
+.shortcuts button:hover { background:#cce7e4 }
 .picker, .portrait {
   container-type: inline-size;
   container-name: jobs;

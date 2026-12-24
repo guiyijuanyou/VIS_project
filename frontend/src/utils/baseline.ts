@@ -42,7 +42,10 @@ if (API_MODE === 'mock') {
 
 export function useJobCodes() {
   const source = useSource()
+  const store = useFilterStore()
   const label = (code: string, fallback = code) => source.value?.jobs[code]?.label ?? fallback
   const resolve = (query: string) => Object.entries(source.value?.jobs ?? {}).find(([, job]) => job.label === query)?.[0] ?? query
-  return { label, resolve }
+  const summary = computed(() => store.filters.job_title.reduce(
+    (text, code) => text.replaceAll(code, () => label(code)), store.summary))
+  return { label, resolve, summary }
 }

@@ -34,7 +34,7 @@ function inspect(job?: string) {
 </script>
 <template>
   <div class="cases num">
-    <h1>分析发现</h1>
+    <h1>分析案例</h1>
     <p>固定案例 · {{ cases.data_version }} / analysis-v1 · 独立于前三页的筛选条件。报价均为有效 K 区间的中点。</p>
     <div class="tabs">
       <button v-for="(title,i) in ['行业结构与报价','同职位分层','企业集中度']" :key="title"
@@ -47,14 +47,16 @@ function inspect(job?: string) {
           {{gap(industry.common_means).toFixed(3)}} K 降至 {{gap(industry.adjusted).toFixed(3)}} K。</p>
       </header>
       <div class="plot">
-        <h3>平均报价中点（K）</h3>
-        <div v-for="s in stages" :key="s.name" class="pair">
-          <h4>{{s.name}} <strong>差 {{gap(s.values).toFixed(3)}} K</strong></h4>
-          <div v-for="(n,i) in s.values" :key="i" class="bar">
-            {{industry.cities[i]}}<i><b :style="{width:n/16*100+'%'}"/></i>{{n.toFixed(3)}}
-          </div>
+        <h3>两地平均报价差（K） · 缩小 {{(gap(industry.common_means)-gap(industry.adjusted)).toFixed(3)}} K</h3>
+        <div v-for="s in stages.slice(1)" :key="s.name" class="bar gap-row">
+          {{s.name}}<i><b :style="{width:gap(s.values)/1.6*100+'%'}"/></i>{{gap(s.values).toFixed(3)}} K
         </div>
-        <p>共同行业有效样本分别为 {{industry.common_n.join('、')}} 条。差值按未舍入的均值计算。行业结构只能解释部分差异，无法推断因果关系。</p>
+        <details>
+          <summary>查看各阶段均值及计算方法</summary>
+          <p>先限定两地均有有效报价的行业，再对两地逐行业均值应用同一套行业权重。</p>
+          <p v-for="s in stages" :key="s.name">{{s.name}} · {{industry.cities.map((c,i)=>c+' '+s.values[i].toFixed(3)+' K').join(' / ')}}</p>
+        </details>
+        <p>共同行业有效样本分别为 {{industry.common_n.map(x=>x.toLocaleString('zh-CN')).join('、')}} 条。差值按未舍入的均值计算。行业结构只能解释部分差异，无法推断因果关系。</p>
       </div>
     </article>
     <article v-else-if="active===1">
@@ -68,7 +70,16 @@ function inspect(job?: string) {
           <div class="bar">{{s.education}}<i><b :style="{width:pct(s.gi)}"/></i>{{pct(s.gi)}}</div>
           <div class="bar">{{s.experience}}<i><b :style="{width:pct(s.eas)}"/></i>{{pct(s.eas)}}</div>
           <p>两项同时满足且报价有效的记录有 {{s.valid}} 条</p>
-          <h4 v-for="(v,j) in s.quartiles" :key="j">{{['下四分位','中位数','上四分位'][j]}}<strong>{{v}} K</strong></h4>
+        </section>
+        <section class="wide">
+          <h3>中间 50% 的有效报价（K） · 竖线为中位数</h3>
+          <div v-for="s in strata" :key="s.city" class="bar interval">
+            {{s.city}}
+            <i><b :style="{marginLeft:s.quartiles[0]/12*100+'%',width:(s.quartiles[2]-s.quartiles[0])/12*100+'%'}"/>
+              <em :style="{left:s.quartiles[1]/12*100+'%'}"/></i>
+            {{s.quartiles[0]}}–{{s.quartiles[2]}} K
+          </div>
+          <p class="axis"><span>0</span><span>6</span><span>12 K</span></p>
         </section>
         <p class="wide">两项占比分别以当地该职位全部发布为分母。分层后的三个分位数相同，仍可能存在其他分布差异。</p>
       </div>
@@ -77,11 +88,11 @@ function inspect(job?: string) {
       <header><h2>两个高频职位中，前十家企业的发布占比均低于 1%</h2>
         <p>按每个职位的发布量独立排列企业，观察发布是否集中在少数企业。</p></header>
       <div class="plot">
-        <h3>前十家企业合计占比 · 刻度 0 至 1%</h3>
+        <h3>前十家企业合计占比 · 全部发布为 100%</h3>
         <div v-for="s in concentration" :key="s.job_title" class="pair">
-          <h4 :title="s.job_title">{{jobs[s.job_title].label}} · {{s.companies}} 家企业</h4>
-          <div class="bar">前十家<i><b :style="{width:s.top10_share*10000+'%'}"/></i>{{(s.top10_share*100).toFixed(3)}}%</div>
-          <p>前十家共发布 {{Math.round(s.top10_share*s.n)}} 条，全部发布 {{s.n}} 条。</p>
+          <h4 :title="s.job_title">{{jobs[s.job_title].label}} · {{s.companies.toLocaleString()}} 家企业</h4>
+          <div class="bar">前十家<i><b :style="{width:s.top10_share*100+'%'}"/></i>{{(s.top10_share*100).toFixed(3)}}%</div>
+          <p>前十家共发布 {{Math.round(s.top10_share*s.n)}} 条，全部发布 {{s.n.toLocaleString()}} 条。其他企业占 {{((1-s.top10_share)*100).toFixed(3)}}%。</p>
         </div>
         <p>统计单位为发布记录，无法据此推算实际招聘人数。</p>
       </div>
@@ -95,6 +106,13 @@ function inspect(job?: string) {
   </div>
 </template>
 <style scoped>
+.bar.gap-row{grid-template-columns:90px 1fr 65px;margin:18px 0}
+.gap-row i,.gap-row b{height:22px}
+.interval i{position:relative}
+.interval em{position:absolute;inset-block:-4px;width:3px;background:#10283b}
+.axis{display:flex;justify-content:space-between;margin:0 72px 0 62px;font-size:12px}
+details{margin:18px 0}
+summary{color:var(--color-brand);cursor:pointer}
 .cases{max-width:1060px;margin:auto}
 p,footer{color:var(--color-text-secondary);font-size:14px}
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:24px 0 16px}
@@ -102,10 +120,10 @@ p,footer{color:var(--color-text-secondary);font-size:14px}
 .tabs button{padding:16px 6px;font-size:16px;font-weight:600}
 small{margin-right:10px;opacity:.8}
 .tabs button[aria-pressed=true]{background:#0a706a;color:white}
-header{background:linear-gradient(110deg,#123949,#125e60);padding:clamp(18px,3vw,36px);color:white}
+header{background:linear-gradient(110deg,#123949,#125e60);padding:clamp(16px,2vw,24px);color:white}
 header p{color:#d5f1ef;margin-top:8px}
 h2{font-size:clamp(19px,2vw,26px)}
-.plot{padding:clamp(14px,3vw,36px)}
+.plot{padding:clamp(14px,2vw,24px)}
 h3{font-size:16px;margin-bottom:14px}
 .pair{padding:10px 0 14px;border-bottom:1px solid var(--color-border);margin-bottom:14px}
 .bar,h4,footer{display:flex;align-items:center;gap:10px;margin:10px 0}

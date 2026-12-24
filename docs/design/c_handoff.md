@@ -1,10 +1,10 @@
 # 四页版复测说明
 
-见[前端运行与测试](../../frontend/README.md)和[四页交互](interaction_flow.md)。本版调整首页地区对照表，保留可切换散点图，补充行业结构、报价分布和地区比较，职位四维并列展示。第四页使用 clean-v1 固定案例。截图文件名 mock-insights 表示从前端模拟入口进入，案例本身来自 analysis-v1。
+见[前端运行与测试](../../frontend/README.md)和[四页交互](interaction_flow.md)。本版调整首页地区对照表，支持切换至[分布热力图](screenshots/clean-density.png)，可按区间或编号选择地区，补充行业结构、报价分布和地区比较，职位四维并列展示。第四页使用 clean-v1 固定案例。截图文件名 mock-insights 表示从前端模拟入口进入，案例本身来自 analysis-v1。
 
 - 模拟和真实模式构建、浏览器模拟、离线断网和 `--clean` 复测通过。六个基础接口使用真实数据，算法接口仍需独立验收。
 - 实测 430,664 条记录、421,212 条有效报价。J071361 在 GI、Eas 分层下两地有效样本分别为 112、84，中位数均为 8.5 K。
-- [截图校验](screenshots/SHA256SUMS)及本次离线文件 SHA-256 `ce4c524f1a640642266fdbaa80a03b38d9d34860393e51e94fb7a980f14783ba`。
+- [截图校验](screenshots/SHA256SUMS)及本次离线文件 SHA-256 `a3726cc26cefbd7154f07337e5dadead9aafd5aff0cf465b83ac7640030fb369`。
 
 ## 历史记录 · 三页版前端模拟试用
 

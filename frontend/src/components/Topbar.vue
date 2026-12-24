@@ -1,10 +1,10 @@
 <script setup lang="ts">
 defineProps<{ source: string; dataVersion?: string }>()
 const views = [
-  { to: '/regions', title: '地区总览' },
-  { to: '/jobs', title: '职位画像与差异' },
-  { to: '/evidence', title: '条件比较与证据' },
-  { to: '/insights', title: '分析发现' },
+  { to: '/regions', title: '招聘总览' },
+  { to: '/jobs', title: '职位画像' },
+  { to: '/evidence', title: '地区对比' },
+  { to: '/insights', title: '分析案例' },
 ]
 </script>
 
