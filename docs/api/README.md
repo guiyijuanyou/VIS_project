@@ -6,8 +6,10 @@
 |---|---|
 | `contract.md` | v1 接口契约（H0 冻结）。参数、字段、枚举、错误格式、分页、作用域 |
 | `openapi.json` | 由后端代码导出的 OpenAPI 快照，供前端离线对齐类型 |
+| `analysis_service.md` | 算法服务接口约定（B ↔ D）：`load_meta` / `job_distance` / `region_similar` |
+| `h3_handoff.md` | H3 基础接口交接：地址、版本、已通过接口清单、自测结果 |
 | `../../contracts/v1/examples/` | 14 个 `mock-v1` 模拟响应 |
-| `../../contracts/v1/acceptance_cases.json` | 12 条三人共用的集成用例 |
+| `../../contracts/v1/acceptance_cases.json` | 12 条集成用例，每条分 `mock` / `real` 两块 |
 
 ## 重新导出 OpenAPI
 

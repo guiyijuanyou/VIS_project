@@ -4,289 +4,519 @@
   "owner": "周士博（B）",
   "expected_numbers_provider": "廖杰（A）",
   "operation_steps_provider": "陶嘉义（C）",
-  "note": "真实预期数由廖杰在 H2 提供后填入 expected_numbers；状态字段 pending-H2 表示尚未填。计数必须精确相等，浮点绝对误差 ≤ 1e-8。",
-  "data_version": null,
-  "updated_at": "2026-11-22",
+  "result_recorder": "赵梓迪（D）",
+  "data_version": "clean-v1",
+  "analysis_version": "analysis-v1",
+  "mock_data_version": "mock-v1",
+  "note": "每条用例分 mock 与 real 两块：mock 保留主线模拟参数（J001/F047/I01 等），real 为 clean-v1 真实条件与预期。计数必须精确相等，分位数与距离按未舍入值比较，绝对误差 ≤ 1e-8。D 在 docs/validation/api_checks.md 记录实测结果。",
+  "tolerance": { "count": "exact", "float": 1e-8 },
+  "updated_at": "2026-12-24",
   "cases": [
     {
       "id": "AC-01",
       "title": "全量 overview 与清洗输出一致",
-      "ref": "协作契约 8.1",
+      "ref": "V5 §4 / 协作契约 8.1",
       "kind": "api",
-      "requests": [
-        { "method": "GET", "path": "/api/v1/overview", "query": {} }
-      ],
-      "expect": { "status": 200 },
-      "assertions": [
-        "data.total_records 等于 manifest.output_count",
-        "data.salary_valid_count ≤ data.total_records",
-        "data.company_count 不等于各地区 company_count 之和时属正常（跨地区去重）",
-        "data.salary_median 为有限数或 null，不得为 0 占位"
-      ],
-      "expected_numbers": null,
-      "expected_numbers_status": "pending-H2",
-      "verified_by": "周士博",
-      "verified_at": null
+      "mock": {
+        "data_version": "mock-v1",
+        "requests": [{ "method": "GET", "path": "/api/v1/overview", "query": {} }],
+        "expect": { "status": 200 },
+        "expected_numbers": null,
+        "assertions": [
+          "data_version 为 mock-v1，仅证明外壳结构",
+          "data 含 total_records、company_count、job_count、salary_valid_count、salary_median"
+        ]
+      },
+      "real": {
+        "data_version": "clean-v1",
+        "requests": [{ "method": "GET", "path": "/api/v1/overview", "query": {} }],
+        "expect": { "status": 200 },
+        "expected_numbers": {
+          "total_records": 430664,
+          "company_count": 267296,
+          "job_count": 169540,
+          "salary_valid_count": 421212,
+          "salary_median": 7.5
+        },
+        "assertions": [
+          "data_version 为 clean-v1，meta.scope 为 filtered，meta.filters 各数组为空",
+          "四项计数等于 reference_checks.json 第 1 组，中位数误差 ≤ 1e-8",
+          "salary_valid_count 只统计 valid_range + K"
+        ],
+        "status": "self_checked_by_B",
+        "verified_by": null,
+        "verified_at": null
+      }
     },
     {
       "id": "AC-02",
-      "title": "单地区 + 单学历：后端与廖杰独立统计相等",
-      "ref": "协作契约 8.2",
+      "title": "单地区 + 单学历：后端与 A 独立统计相等",
+      "ref": "V5 §4 / 协作契约 8.2",
       "kind": "api",
-      "requests": [
-        {
-          "method": "GET",
-          "path": "/api/v1/overview",
-          "query": { "city": ["F047"], "education": ["GI"] }
-        }
-      ],
-      "expect": { "status": 200 },
-      "assertions": [
-        "meta.filters.city 为 [\"F047\"]，education 为 [\"GI\"]",
-        "四项计数与廖杰 reference_checks.json 完全相同",
-        "salary_median 与 pandas quantile(interpolation='linear') 误差 ≤ 1e-8"
-      ],
-      "expected_numbers": null,
-      "expected_numbers_status": "pending-H2",
-      "verified_by": "周士博",
-      "verified_at": null
+      "mock": {
+        "data_version": "mock-v1",
+        "requests": [
+          { "method": "GET", "path": "/api/v1/overview", "query": { "city": ["F047"], "education": ["GI"] } }
+        ],
+        "expect": { "status": 200 },
+        "expected_numbers": null,
+        "assertions": [
+          "meta.filters 回显 city=[F047]、education=[GI]",
+          "mock 数值为固定样例，不用于真实核对"
+        ]
+      },
+      "real": {
+        "data_version": "clean-v1",
+        "requests": [
+          { "method": "GET", "path": "/api/v1/overview", "query": { "city": ["F047"], "education": ["GI"] } }
+        ],
+        "expect": { "status": 200 },
+        "expected_numbers": {
+          "total_records": 6324,
+          "company_count": 5529,
+          "job_count": 3699,
+          "salary_valid_count": 6283,
+          "salary_median": 9.5
+        },
+        "assertions": [
+          "与 reference_checks.json 第 3 组完全一致",
+          "meta.filters.city 为 [F047]，education 为 [GI]"
+        ],
+        "status": "self_checked_by_B",
+        "verified_by": null,
+        "verified_at": null
+      }
     },
     {
       "id": "AC-03",
       "title": "两地区 OR + 行业 AND",
-      "ref": "协作契约 8.3",
+      "ref": "V5 §4 / 协作契约 8.3",
       "kind": "api",
-      "requests": [
-        {
-          "method": "GET",
-          "path": "/api/v1/regions",
-          "query": { "city": ["F047", "P949"], "company_type": ["I01"] }
-        }
-      ],
-      "expect": { "status": 200 },
-      "assertions": [
-        "返回的 items 只包含 F047 与 P949 两行",
-        "两行 total_records 之和等于同条件 overview.total_records",
-        "排序为 total_records 降序，同数按 city 升序"
-      ],
-      "expected_numbers": null,
-      "expected_numbers_status": "pending-H2",
-      "verified_by": "周士博",
-      "verified_at": null
+      "mock": {
+        "data_version": "mock-v1",
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/api/v1/regions",
+            "query": { "city": ["F047", "P949"], "company_type": ["I01"] }
+          }
+        ],
+        "expect": { "status": 200 },
+        "expected_numbers": null,
+        "assertions": ["返回 items 只含 F047 与 P949 两行（mock 固定样例）"]
+      },
+      "real": {
+        "data_version": "clean-v1",
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/api/v1/overview",
+            "query": { "city": ["F047", "P949"], "company_type": ["type_BLfSmG"] }
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/regions",
+            "query": { "city": ["F047", "P949"], "company_type": ["type_BLfSmG"] }
+          }
+        ],
+        "expect": { "status": 200 },
+        "expected_numbers": {
+          "total_records": 4300,
+          "company_count": 1956,
+          "job_count": 3188,
+          "salary_valid_count": 4048,
+          "salary_median": 20.0
+        },
+        "assertions": [
+          "meta.filters.city 为 [F047, P949]，company_type 为 [type_BLfSmG]",
+          "regions 返回两行，total_records 之和等于 overview.total_records",
+          "regions 按 total_records 降序、同数按 city 升序"
+        ],
+        "status": "self_checked_by_B",
+        "verified_by": null,
+        "verified_at": null
+      }
     },
     {
       "id": "AC-04",
       "title": "不存在的代码：合法零结果而非 404",
-      "ref": "协作契约 8.4",
+      "ref": "V5 §4 / 协作契约 8.4",
       "kind": "api",
-      "requests": [
-        {
-          "method": "GET",
-          "path": "/api/v1/overview",
-          "query": { "city": ["NO_SUCH_CITY"] }
-        }
-      ],
-      "expect": { "status": 200 },
-      "assertions": [
-        "data.total_records 为 0",
-        "data.salary_valid_count 为 0",
-        "data.salary_median 为 null，不得为 0",
-        "meta.filters.city 原样回填 [\"NO_SUCH_CITY\"]"
-      ],
-      "expected_numbers": {
-        "total_records": 0,
-        "company_count": 0,
-        "job_count": 0,
-        "salary_valid_count": 0,
-        "salary_median": null
+      "mock": {
+        "data_version": "mock-v1",
+        "requests": [
+          { "method": "GET", "path": "/api/v1/overview", "query": { "city": ["NO_SUCH_CITY"] } }
+        ],
+        "expect": { "status": 200 },
+        "expected_numbers": {
+          "total_records": 0,
+          "company_count": 0,
+          "job_count": 0,
+          "salary_valid_count": 0,
+          "salary_median": null
+        },
+        "assertions": ["零结果仍为 200，薪资为 null 而非 0"]
       },
-      "expected_numbers_status": "known",
-      "verified_by": "周士博",
-      "verified_at": null
+      "real": {
+        "data_version": "clean-v1",
+        "requests": [
+          { "method": "GET", "path": "/api/v1/overview", "query": { "city": ["__not_a_city__"] } }
+        ],
+        "expect": { "status": 200 },
+        "expected_numbers": {
+          "total_records": 0,
+          "company_count": 0,
+          "job_count": 0,
+          "salary_valid_count": 0,
+          "salary_median": null
+        },
+        "assertions": [
+          "meta.filters.city 原样回填 [__not_a_city__]",
+          "响应中不含 NaN 或 0 占位的中位数"
+        ],
+        "status": "self_checked_by_B",
+        "verified_by": null,
+        "verified_at": null
+      }
     },
     {
       "id": "AC-05",
       "title": "salary_min > salary_max：422 与统一错误格式",
-      "ref": "协作契约 8.5",
+      "ref": "V5 §4 / 协作契约 8.5",
       "kind": "api",
-      "requests": [
-        {
-          "method": "GET",
-          "path": "/api/v1/overview",
-          "query": { "salary_min": "20", "salary_max": "10" }
-        }
-      ],
-      "expect": { "status": 422 },
-      "assertions": [
-        "error.code 为 INVALID_QUERY",
-        "error.details 含 {field:\"salary_min\", reason:\"out_of_range\"}",
-        "存在 error.request_id 且与响应头无关、仅用于排查",
-        "响应里没有堆栈、文件路径或 SQL"
-      ],
-      "expected_numbers": null,
-      "expected_numbers_status": "known",
-      "verified_by": "周士博",
-      "verified_at": null
+      "mock": {
+        "data_version": "mock-v1",
+        "requests": [
+          { "method": "GET", "path": "/api/v1/overview", "query": { "salary_min": "20", "salary_max": "10" } }
+        ],
+        "expect": { "status": 422 },
+        "expected_numbers": null,
+        "assertions": ["error.code 为 INVALID_QUERY，details 含 salary_min/out_of_range"]
+      },
+      "real": {
+        "data_version": "clean-v1",
+        "requests": [
+          { "method": "GET", "path": "/api/v1/overview", "query": { "salary_min": "20", "salary_max": "10" } }
+        ],
+        "expect": { "status": 422 },
+        "expected_numbers": {
+          "error_code": "INVALID_QUERY",
+          "detail": { "field": "salary_min", "reason": "out_of_range" }
+        },
+        "assertions": [
+          "响应体只有 error 一个顶层键，含 code、message、details、request_id",
+          "不返回堆栈、文件路径或 SQL",
+          "框架默认校验格式已被覆盖"
+        ],
+        "status": "self_checked_by_B",
+        "verified_by": null,
+        "verified_at": null
+      }
     },
     {
       "id": "AC-06",
       "title": "仅无有效薪资集合：发布量非零、薪资 null",
-      "ref": "协作契约 8.6",
+      "ref": "V5 §4 / 协作契约 8.6",
       "kind": "api",
-      "requests": [
-        {
-          "method": "GET",
-          "path": "/api/v1/regions",
-          "query": { "city": ["R005"] }
-        }
-      ],
-      "expect": { "status": 200 },
-      "assertions": [
-        "data.items[0].total_records > 0（发布量分母不因薪资无效而减少）",
-        "data.items[0].salary_valid_count 为 0",
-        "data.items[0].salary 为 null",
-        "data.items[0].small_sample 为 true"
-      ],
-      "expected_numbers": null,
-      "expected_numbers_status": "pending-H2",
-      "verified_by": "周士博",
-      "verified_at": null
+      "mock": {
+        "data_version": "mock-v1",
+        "requests": [{ "method": "GET", "path": "/api/v1/regions", "query": { "city": ["R005"] } }],
+        "expect": { "status": 200 },
+        "expected_numbers": null,
+        "assertions": ["items[0].total_records > 0，salary_valid_count 为 0，salary 为 null，small_sample 为 true"]
+      },
+      "real": {
+        "data_version": "clean-v1",
+        "requests": [
+          { "method": "GET", "path": "/api/v1/overview", "query": { "education": ["Gi"] } },
+          { "method": "GET", "path": "/api/v1/regions", "query": { "education": ["Gi"] } }
+        ],
+        "expect": { "status": 200 },
+        "expected_numbers": {
+          "total_records": 13,
+          "company_count": 13,
+          "job_count": 13,
+          "salary_valid_count": 0,
+          "salary_median": null,
+          "region_count": 9,
+          "region_cities": ["B170", "F047", "F379", "H442", "S542", "S959", "V932", "Y232", "Y633"]
+        },
+        "assertions": [
+          "overview 的发布量为 13，salary_valid_count 为 0，中位数为 null",
+          "regions 返回 9 个非空地区组，每组 total_records > 0、salary_valid_count 为 0、salary 为 null、small_sample 为 true",
+          "小写 Gi 与 GI 不合并（见 AC-08）"
+        ],
+        "status": "self_checked_by_B",
+        "verified_by": null,
+        "verified_at": null
+      }
     },
     {
       "id": "AC-07",
       "title": "分页末页与越界页：不重复、不丢失、total 一致",
-      "ref": "协作契约 8.7",
+      "ref": "V5 §4 / 协作契约 8.7",
       "kind": "api",
-      "requests": [
-        { "method": "GET", "path": "/api/v1/records", "query": { "page": "1", "page_size": "100" } },
-        { "method": "GET", "path": "/api/v1/records", "query": { "page": "2", "page_size": "100" } },
-        { "method": "GET", "path": "/api/v1/records", "query": { "page": "99999", "page_size": "20" } }
-      ],
-      "expect": { "status": 200 },
-      "assertions": [
-        "三个请求的 data.total 完全相同",
-        "第 1 页与第 2 页的 record_id 无交集",
-        "越界页 items 为空数组，total 不变，不返回 404",
-        "items 按 source_row 严格升序"
-      ],
-      "expected_numbers": null,
-      "expected_numbers_status": "pending-H2",
-      "verified_by": "周士博",
-      "verified_at": null
+      "mock": {
+        "data_version": "mock-v1",
+        "requests": [
+          { "method": "GET", "path": "/api/v1/records", "query": { "page": "51", "page_size": "20" } },
+          { "method": "GET", "path": "/api/v1/records", "query": { "page": "999", "page_size": "20" } }
+        ],
+        "expect": { "status": 200 },
+        "expected_numbers": null,
+        "assertions": ["末页 15 条，越界页空 items 且 total 不变"]
+      },
+      "real": {
+        "data_version": "clean-v1",
+        "requests": [
+          { "method": "GET", "path": "/api/v1/records", "query": { "page": "1", "page_size": "20" } },
+          { "method": "GET", "path": "/api/v1/records", "query": { "page": "2", "page_size": "20" } },
+          { "method": "GET", "path": "/api/v1/records", "query": { "page": "21534", "page_size": "20" } },
+          { "method": "GET", "path": "/api/v1/records", "query": { "page": "21535", "page_size": "20" } }
+        ],
+        "expect": { "status": 200 },
+        "expected_numbers": {
+          "total": 430664,
+          "first_page_items": 20,
+          "last_page": 21534,
+          "last_page_items": 4,
+          "last_page_source_rows": [430662, 430663, 430664, 430665],
+          "beyond_page_items": 0
+        },
+        "assertions": [
+          "四个请求的 data.total 均为 430664",
+          "第 1 页与第 2 页 record_id 无交集，source_row 严格升序",
+          "第 21,534 页 4 条，第 21,535 页 items 为空，均不报错"
+        ],
+        "status": "self_checked_by_B",
+        "verified_by": null,
+        "verified_at": null
+      }
     },
     {
       "id": "AC-08",
       "title": "大小写不同类别不合并",
-      "ref": "协作契约 8.8",
+      "ref": "V5 §4 / 协作契约 8.8",
       "kind": "api",
-      "requests": [
-        {
-          "method": "GET",
-          "path": "/api/v1/overview",
-          "query": { "city": ["f047"] }
-        }
-      ],
-      "expect": { "status": 200 },
-      "assertions": [
-        "data.total_records 为 0（小写不等于 F047）",
-        "meta.filters.city 仍为 [\"f047\"]，后端不做大小写归一",
-        "同一请求把 city 改成 F047 时 total_records > 0"
-      ],
-      "expected_numbers": null,
-      "expected_numbers_status": "known",
-      "verified_by": "周士博",
-      "verified_at": null
+      "mock": {
+        "data_version": "mock-v1",
+        "requests": [
+          { "method": "GET", "path": "/api/v1/overview", "query": { "city": ["f047"] } }
+        ],
+        "expect": { "status": 200 },
+        "expected_numbers": null,
+        "assertions": ["小写 f047 得到零结果，meta.filters 原样保留 [f047]"]
+      },
+      "real": {
+        "data_version": "clean-v1",
+        "requests": [
+          { "method": "GET", "path": "/api/v1/overview", "query": { "education": ["GI"] } },
+          { "method": "GET", "path": "/api/v1/overview", "query": { "education": ["Gi"] } }
+        ],
+        "expect": { "status": 200 },
+        "expected_numbers": {
+          "GI": { "total_records": 136346, "salary_valid_count": 135420, "salary_median": 7.5 },
+          "Gi": { "total_records": 13, "salary_valid_count": 0, "salary_median": null }
+        },
+        "assertions": [
+          "两个请求的 meta.filters.education 分别原样回显 [GI] 与 [Gi]",
+          "后端不做大小写归一，两组记录不合并"
+        ],
+        "status": "self_checked_by_B",
+        "verified_by": null,
+        "verified_at": null
+      }
     },
     {
       "id": "AC-09",
       "title": "两职位距离：矩阵对称、自身 0、与分量一致",
-      "ref": "协作契约 8.9",
+      "ref": "V5 §4 / 协作契约 8.9",
       "kind": "api",
-      "requests": [
-        {
-          "method": "GET",
-          "path": "/api/v1/jobs/distance",
-          "query": { "job_title": ["J001", "J002"] }
-        }
-      ],
-      "expect": { "status": 200 },
-      "assertions": [
-        "data.matrix[0][1] == data.matrix[1][0]",
-        "data.matrix[0][0] == 0 且 data.matrix[1][1] == 0",
-        "data.components 只有 1 项（i<j）",
-        "component.total 等于五个维度分量的等权平均，误差 ≤ 1e-8",
-        "meta.scope 为 global 且 meta.filters 为 null"
-      ],
-      "expected_numbers": null,
-      "expected_numbers_status": "pending-H4",
-      "verified_by": "周士博",
-      "verified_at": null
+      "mock": {
+        "data_version": "mock-v1",
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/api/v1/jobs/distance",
+            "query": { "job_title": ["J001", "J002"] }
+          }
+        ],
+        "expect": { "status": 200 },
+        "expected_numbers": null,
+        "assertions": ["mock 固定样例，仅验证结构"]
+      },
+      "real": {
+        "data_version": "clean-v1",
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/api/v1/jobs/distance",
+            "query": {
+              "job_title": [
+                "bfbc45b05c5a4425210cd2cb3d84ae09GC",
+                "c9a30a5443d04270fb0f49d437c3376bAy"
+              ]
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/jobs/distance",
+            "query": {
+              "job_title": [
+                "c9a30a5443d04270fb0f49d437c3376bAy",
+                "bfbc45b05c5a4425210cd2cb3d84ae09GC"
+              ]
+            }
+          }
+        ],
+        "expect": { "status": 200 },
+        "expected_numbers": {
+          "distance": 0.2466695822254791,
+          "components": {
+            "left": "bfbc45b05c5a4425210cd2cb3d84ae09GC",
+            "right": "c9a30a5443d04270fb0f49d437c3376bAy",
+            "industry": 0.22426165629940417,
+            "region": 0.3079893557895651,
+            "education": 0.2977302560369634,
+            "experience": 0.3244192745804103,
+            "salary": 0.07894736842105263,
+            "total": 0.2466695822254791
+          }
+        },
+        "assertions": [
+          "data.job_titles 顺序与请求一致；反转请求后矩阵同步转置",
+          "matrix 对称、对角线为 0；components 只返回 1 个无序对",
+          "component.total 等于五维等权平均，误差 ≤ 1e-8",
+          "meta.scope 为 global 且 meta.filters 为 null",
+          "analysis_version 为 analysis-v1"
+        ],
+        "status": "pending_h4",
+        "verified_by": null,
+        "verified_at": null
+      }
     },
     {
       "id": "AC-10",
       "title": "相似地区：不含自己、顺序与算法一致",
-      "ref": "协作契约 8.10",
+      "ref": "V5 §4 / 协作契约 8.10",
       "kind": "api",
-      "requests": [
-        {
-          "method": "GET",
-          "path": "/api/v1/regions/similar",
-          "query": { "city": ["F047"], "limit": "5" }
-        }
-      ],
-      "expect": { "status": 200 },
-      "assertions": [
-        "items 中不含 F047",
-        "items 最多 5 条",
-        "similarity 降序，同分按 city 升序",
-        "method 文案说明基于全局行业结构且不含薪资项"
-      ],
-      "expected_numbers": null,
-      "expected_numbers_status": "pending-H4",
-      "verified_by": "周士博",
-      "verified_at": null
+      "mock": {
+        "data_version": "mock-v1",
+        "requests": [
+          { "method": "GET", "path": "/api/v1/regions/similar", "query": { "city": ["F047"], "limit": "5" } }
+        ],
+        "expect": { "status": 200 },
+        "expected_numbers": null,
+        "assertions": ["mock 固定样例，items 不含 F047，similarity 降序"]
+      },
+      "real": {
+        "data_version": "clean-v1",
+        "requests": [
+          { "method": "GET", "path": "/api/v1/regions/similar", "query": { "city": ["F047"], "limit": "5" } }
+        ],
+        "expect": { "status": 200 },
+        "expected_numbers": {
+          "city": "F047",
+          "top": [
+            { "city": "K115", "similarity": 0.8547298727050233, "total_records": 24608 },
+            { "city": "Y633", "similarity": 0.8348862777998309, "total_records": 23767 },
+            { "city": "B170", "similarity": 0.8331628509925431, "total_records": 23792 },
+            { "city": "P949", "similarity": 0.8300367800218625, "total_records": 24682 },
+            { "city": "O198", "similarity": 0.8268906805972333, "total_records": 22958 }
+          ]
+        },
+        "assertions": [
+          "items 最多 5 条，不含 F047 自身",
+          "首位为 K115，similarity 与上表误差 ≤ 1e-8",
+          "similarity 降序，同分按 city 升序",
+          "method 文案说明基于全局行业结构且不含薪资项",
+          "meta.scope 为 global 且 meta.filters 为 null"
+        ],
+        "status": "pending_h4",
+        "verified_by": null,
+        "verified_at": null
+      }
     },
     {
       "id": "AC-11",
       "title": "全局基线面板不假装随筛选重算",
-      "ref": "协作契约 8.11",
+      "ref": "V5 §4 / 协作契约 8.11",
       "kind": "frontend",
-      "requests": [],
-      "steps": [
-        "打开职位差异页，确认面板标注“全局基线”",
-        "在侧边筛选里改变地区或学历",
-        "观察差异矩阵数值与 method 文案"
-      ],
-      "assertions": [
-        "矩阵数值不随筛选变化",
-        "面板仍显示“全局基线”提示",
-        "普通统计卡片（总量、计数）随筛选变化，两者视觉上可区分"
-      ],
-      "expected_numbers": null,
-      "expected_numbers_status": "known",
-      "verified_by": "陶嘉义",
-      "verified_at": null
+      "mock": {
+        "data_version": "mock-v1",
+        "requests": [],
+        "steps": [
+          "打开职位差异页，确认面板标注“全局基线”",
+          "在侧边筛选里改变地区或学历",
+          "观察差异矩阵数值与 method 文案"
+        ],
+        "expected_numbers": null,
+        "assertions": ["矩阵数值不随筛选变化，面板仍显示“全局基线”提示"]
+      },
+      "real": {
+        "data_version": "clean-v1",
+        "requests": [
+          {
+            "method": "GET",
+            "path": "/api/v1/jobs/distance",
+            "query": {
+              "job_title": [
+                "bfbc45b05c5a4425210cd2cb3d84ae09GC",
+                "c9a30a5443d04270fb0f49d437c3376bAy"
+              ]
+            }
+          }
+        ],
+        "steps": [
+          "H4 通过后打开差异面板，记录当前矩阵",
+          "在侧边筛选改变 city/education，观察矩阵与相似地区列表",
+          "核对普通统计卡片随筛选变化，全局面板不变"
+        ],
+        "expected_numbers": null,
+        "assertions": [
+          "distance/similar 请求不携带通用筛选参数，响应 meta.scope 为 global、filters 为 null",
+          "页面标注全局基线与算法版本，不把结果说成随筛选重算",
+          "普通统计卡片随筛选变化，两者视觉上可区分"
+        ],
+        "status": "pending_h5",
+        "verified_by": null,
+        "verified_at": null
+      }
     },
     {
       "id": "AC-12",
       "title": "连续快速筛选只展示最后一次请求结果",
-      "ref": "协作契约 8.12",
+      "ref": "V5 §4 / 协作契约 8.12",
       "kind": "frontend",
-      "requests": [],
-      "steps": [
-        "连续快速切换三个地区筛选",
-        "打开浏览器网络面板确认请求被取消",
-        "核对最终图表与最后一次条件一致"
-      ],
-      "assertions": [
-        "旧响应不会覆盖新条件",
-        "图表、计数、明细三处条件一致",
-        "网络面板中可见 AbortController 取消记录"
-      ],
-      "expected_numbers": null,
-      "expected_numbers_status": "known",
-      "verified_by": "陶嘉义",
-      "verified_at": null
+      "mock": {
+        "data_version": "mock-v1",
+        "requests": [],
+        "steps": [
+          "连续快速切换三个地区筛选",
+          "打开浏览器网络面板确认请求被取消",
+          "核对最终图表与最后一次条件一致"
+        ],
+        "expected_numbers": null,
+        "assertions": ["旧响应不会覆盖新条件，图表、计数、明细三处条件一致"]
+      },
+      "real": {
+        "data_version": "clean-v1",
+        "requests": [],
+        "steps": [
+          "H3 后切 VITE_API_MODE=real，连续快速切换三个地区筛选",
+          "观察网络面板中被取消的请求与最终渲染结果",
+          "核对图表、计数、明细三处条件与最后一次请求一致"
+        ],
+        "expected_numbers": null,
+        "assertions": [
+          "前端用 AbortController 取消过期请求，旧响应不覆盖新条件",
+          "图表、计数、明细三处条件一致",
+          "不出现“图表是新条件、明细是旧条件”的混用"
+        ],
+        "status": "pending_h5",
+        "verified_by": null,
+        "verified_at": null
+      }
     }
   ]
 }

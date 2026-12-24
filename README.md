@@ -104,6 +104,8 @@ $env:APP_ALLOW_MOCK="0"
 ## 接口契约
 
 - 契约正文：[`docs/api/contract.md`](docs/api/contract.md)（v1，H0 冻结）
+- 算法服务约定（B↔D）：[`docs/api/analysis_service.md`](docs/api/analysis_service.md)
+- H3 基础接口交接：[`docs/api/h3_handoff.md`](docs/api/h3_handoff.md)
 - OpenAPI 快照：[`docs/api/openapi.json`](docs/api/openapi.json)
 - 模拟响应：[`contracts/v1/examples/`](contracts/v1/examples)
 - 集成用例：[`contracts/v1/acceptance_cases.json`](contracts/v1/acceptance_cases.json)
