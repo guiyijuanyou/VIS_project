@@ -301,11 +301,11 @@
 - 前端 `VITE_API_MODE=mock|real` 仍按协作契约 6.2 执行；real 模式失败直接报错，**不得回落到模拟数据**。
 - 样例只保证结构与状态机正确，不保证任意筛选组合的语义正确性（协作契约 6.2 允许）。
 
-## 10. 与前端现状的差异（C 必须修改，B 不提供兼容层）
+## 10. 与前端现状的差异（已于 696201c 完成适配，保留作迁移记录）
 
-当前 `frontend/src/api/types.ts`、`endpoints.ts` 是按“待确认假设”写的，与本契约有结构性差异：
+前端已在 `696201c` 按本契约完成 `types.ts`、`client.ts`、`endpoints.ts` 的适配；下表保留作迁移对照，后续字段变更仍需同步 `types.ts`。B 不提供旧命名的兼容层。
 
-| 项 | 本契约（权威） | 前端现状 | 处理 |
+| 项 | 本契约（权威） | 迁移前前端 | 处理 |
 |---|---|---|---|
 | 参数名 | `city`、`job_title`、`company_type` | `region`、`job`、`industry` | 改 `endpoints.ts` 的 `filterParams` |
 | 响应结构 | 外壳包裹，数据在 `response.data` | 直接当扁平对象用 | `client.ts` 拆壳 |

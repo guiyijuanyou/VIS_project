@@ -9,7 +9,14 @@ r"""生成 contracts/v1/examples 下的模拟响应。
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from backend.app.services.catalog import FIELD_DOCS  # noqa: E402
 
 DATA_VERSION = "mock-v1"
 SCHEMA_VERSION = "1.0"
@@ -230,35 +237,8 @@ def similar_data():
 
 # ---------------------------------------------------------------- 元信息与画像
 
-FIELD_DOCS = [
-    ("record_id", "string", False, None, "本数据版本内唯一的记录标识"),
-    ("source_row", "integer", False, None, "Excel 1-based 行号，首条数据为 2"),
-    ("job_title", "string", True, None, "职位类别代码，不是招聘记录 ID"),
-    ("city", "string", True, None, "地区代码，不能解读为真实城市名"),
-    ("experience", "string", True, None, "经验类别代码，无序"),
-    ("education", "string", True, None, "学历类别代码，无序"),
-    ("company", "string", True, None, "企业代码，无真实企业名"),
-    ("company_type", "string", True, None, "行业类别代码，不是企业规模或所有制"),
-    ("salary_raw", "string", True, None, "原始薪资文本，不被派生字段覆盖"),
-    ("salary_lower", "number", True, "K", "报价下界"),
-    ("salary_upper", "number", True, "K", "报价上界"),
-    ("salary_mid", "number", True, "K", "报价中点，仅 valid_range 有值"),
-    ("salary_unit", "string", True, None, "K 或 other；主统计只用 K"),
-    ("pay_months", "integer", True, "月", "文本明确给出的几薪，未注明为 null"),
-    ("salary_status", "string", False, None, "薪资解析状态枚举"),
-    ("is_extra_duplicate", "boolean", False, None, "七原始字段完全相同的非首次记录"),
-]
-
-META_FIELDS = [
-    {
-        "name": name,
-        "data_type": dtype,
-        "nullable": nullable,
-        "unit": unit,
-        "description": description,
-    }
-    for name, dtype, nullable, unit, description in FIELD_DOCS
-]
+# 字段说明只在 backend/app/services/catalog.py 维护一份，避免 /meta 与样例漂移。
+META_FIELDS = [dict(doc) for doc in FIELD_DOCS]
 
 PROFILE_CITY_ITEMS = [("F047", 300), ("P949", 70), ("R005", 30), ("A123", 15), ("B456", 5)]
 PROFILE_INDUSTRY_ITEMS = [("I01", 168), ("I02", 105), ("I03", 84), ("I04", 42), ("I05", 21)]
@@ -379,7 +359,14 @@ def build():
             "job_title": "J005",
             "label": "J005",
             "total_records": 0,
-            "salary": None,
+            "salary": {
+                "valid_count": 0,
+                "q1": None,
+                "median": None,
+                "q3": None,
+                "min": None,
+                "max": None,
+            },
             "distributions": {
                 "city": distribution([], 0),
                 "company_type": distribution([], 0),

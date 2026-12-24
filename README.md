@@ -70,6 +70,8 @@ py -3.12 -m venv .venv
 
 `import_data.py` 会核对 manifest 与 parquet 哈希、跑 jsonschema、校验主键/行数/重复标记/空值/版本，并抽查 10 条明细与 5 组统计；失败时非零退出且不留半个库。数据库被 `.gitignore` 排除，换机器重跑即可；需要并存多份库时用 `--db` 或环境变量 `VIS_DB_PATH`。
 
+服务启动时会校验数据库与当前 manifest 的版本/哈希以及 `job_counts` 表；A 更新 `clean-v1` 后必须重跑 `import_data.py`，否则启动直接报错，不会拿旧库对外服务。重建数据库前请先停止占用它的服务。
+
 启动后：
 
 - 健康检查 <http://127.0.0.1:8000/api/v1/health> → `{"status":"ok","api_version":"1.0"}`

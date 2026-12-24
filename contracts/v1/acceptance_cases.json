@@ -21,7 +21,13 @@
         "data_version": "mock-v1",
         "requests": [{ "method": "GET", "path": "/api/v1/overview", "query": {} }],
         "expect": { "status": 200 },
-        "expected_numbers": null,
+        "expected_numbers": {
+          "total_records": 1015,
+          "company_count": 288,
+          "job_count": 5,
+          "salary_valid_count": 742,
+          "salary_median": 7.5
+        },
         "assertions": [
           "data_version 为 mock-v1，仅证明外壳结构",
           "data 含 total_records、company_count、job_count、salary_valid_count、salary_median"

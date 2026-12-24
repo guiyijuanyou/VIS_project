@@ -1,7 +1,7 @@
 # H3 基础接口交接（B → C、D）
 
 日期：2026-12-24　负责人：周士博（B）
-基线提交：`9eab674`（六个基础接口真实查询）+ `5896f2a`（算法适配层与独立复算）
+基线提交：`9eab674`（六个基础接口真实查询）+ `5896f2a`（算法适配层与独立复算）+ `9bc74a4`（启动自检与预聚合）
 
 状态：**H3 基础接口可真实查询**；H4 算法接口等待 D 的 `backend/app/services/analysis.py`。
 
@@ -19,6 +19,8 @@ $env:APP_ALLOW_MOCK="0"
 ```
 
 前端在 `frontend/.env.local` 设置 `VITE_API_MODE=real`；真实模式失败直接报错，不回落模拟。
+
+服务启动时会校验数据库与当前 manifest 的版本/哈希以及 `job_counts` 表；不一致或库损坏会直接拒绝启动。A 更新 `clean-v1` 后需重跑 `import_data.py`，重建前先停服务。
 
 ## 版本
 
@@ -47,11 +49,11 @@ $env:APP_ALLOW_MOCK="0"
 ## B 侧自测结果（供 D 复测对照）
 
 - `import_data.py`：行数 430,664；重复标记 53；schema 校验 265 条；明细抽查 10 条一致；`reference_checks` 5/5 一致。
-- `pytest`：94 项通过（含 `reference_checks` 5 组、AC-01～08 数字、分页 21534/21535、无库 503、哈希不匹配）。
+- `pytest`：101 项通过（含 `reference_checks` 5 组、AC-01～08 数字、分页 21534/21535、薪资筛选边界、空画像形状、无库 503、哈希不匹配、启动自检）。
 - 独立复算（`backend/scripts/recompute_check.py`，不经过 A 脚本与 D 模块）：
   - 职位 `bfbc45b0…GC` ↔ `c9a30a54…Ay`：total `0.2466695822254791`，最大差值 `2.78e-17`；
   - 地区 `F047` ↔ `K115`：相似度 `0.8547298727050233`，差值 `0`。
-- 实测耗时：overview 154 ms、regions 107 ms、profile 108 ms、records 60～75 ms（本机）。
+- 实测耗时（本机 warm 平均）：meta 7 ms、options/jobs 40 ms、overview 77 ms、regions 77 ms、profile 68 ms、records 38 ms。
 - 验收用例：`contracts/v1/acceptance_cases.json` 每条分 `mock` / `real` 两块，真实预期数与状态见各条 `real`。
 
 ## 给 C 的联调要点

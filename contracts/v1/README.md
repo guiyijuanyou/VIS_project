@@ -13,6 +13,7 @@ contracts/v1/
 
 - 所有样例 `data_version` 为 `mock-v1`，仅证明结构与状态机，不构成分析结论。
 - 生成器不引入随机数：同一份脚本重跑，输出逐字节一致。
+- 字段说明（`meta.fields`）只在 `backend/app/services/catalog.py` 维护一份，生成器直接引用，避免 `/meta` 与样例漂移。
 - 脚本内置一致性断言：份额和为 1、矩阵对称且对角为 0、相似列表不含自身、`valid_range` 记录中点等于两界均值。
 - 字段名一律 `snake_case`，与 `docs/api/contract.md` 一致。
 

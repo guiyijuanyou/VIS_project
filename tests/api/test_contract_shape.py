@@ -172,3 +172,22 @@ def test_examples_are_labelled_mock(path: str) -> None:
     if path.startswith("error."):
         return
     assert payload["data_version"] == "mock-v1"
+
+
+def test_example_meta_fields_match_catalog() -> None:
+    from backend.app.services.catalog import FIELD_DOCS
+
+    payload = json.loads((EXAMPLES / "meta.json").read_text(encoding="utf-8"))
+    assert payload["data"]["fields"] == list(FIELD_DOCS)
+
+
+def test_empty_profile_example_keeps_salary_object() -> None:
+    payload = json.loads((EXAMPLES / "profile.empty.json").read_text(encoding="utf-8"))
+    assert payload["data"]["salary"] == {
+        "valid_count": 0,
+        "q1": None,
+        "median": None,
+        "q3": None,
+        "min": None,
+        "max": None,
+    }

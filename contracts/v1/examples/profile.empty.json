@@ -26,7 +26,14 @@
     "job_title": "J005",
     "label": "J005",
     "total_records": 0,
-    "salary": null,
+    "salary": {
+      "valid_count": 0,
+      "q1": null,
+      "median": null,
+      "q3": null,
+      "min": null,
+      "max": null
+    },
     "distributions": {
       "city": {
         "denominator": 0,
