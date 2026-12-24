@@ -149,13 +149,19 @@ def recompute_region_pair(
     }
 
 
-def recompute_all(db: Path = DEFAULT_DB, analysis_dir: Path = DEFAULT_ANALYSIS) -> dict:
+def recompute_all(
+    db: Path = DEFAULT_DB,
+    analysis_dir: Path = DEFAULT_ANALYSIS,
+    left: str = JOB_PAIR[0],
+    right: str = JOB_PAIR[1],
+    city: str = TARGET_CITY,
+) -> dict:
     if not Path(db).is_file():
         raise FileNotFoundError(f"数据库不存在：{db}；请先运行 backend/scripts/import_data.py")
     connection = duckdb.connect(str(db), read_only=True)
     try:
-        job_pair = recompute_job_pair(connection, analysis_dir)
-        region_pair = recompute_region_pair(connection, analysis_dir)
+        job_pair = recompute_job_pair(connection, analysis_dir, left, right)
+        region_pair = recompute_region_pair(connection, analysis_dir, city)
     finally:
         connection.close()
     return {
@@ -187,9 +193,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="独立复算一对职位距离与一对地区相似度")
     parser.add_argument("--db", type=Path, default=DEFAULT_DB)
     parser.add_argument("--analysis-dir", type=Path, default=DEFAULT_ANALYSIS)
+    parser.add_argument("--left", default=JOB_PAIR[0], help="左职位代码")
+    parser.add_argument("--right", default=JOB_PAIR[1], help="右职位代码")
+    parser.add_argument("--city", default=TARGET_CITY, help="目标地区代码")
     args = parser.parse_args(argv)
     try:
-        report = recompute_all(args.db, args.analysis_dir)
+        report = recompute_all(args.db, args.analysis_dir, args.left, args.right, args.city)
     except Exception as exc:
         print(f"复算失败：{exc}", file=sys.stderr)
         return 1

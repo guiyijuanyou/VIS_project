@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import math
 from contextlib import contextmanager
@@ -120,12 +121,17 @@ def _data(name: str) -> dict:
 
 
 def _analysis_module():
-    """D 维护的算法服务模块；缺失时按契约返回 DATA_NOT_READY。"""
+    """D 维护的算法服务模块；仅当模块本身缺失时按契约返回 DATA_NOT_READY。
+
+    analysis.py 内部 import 失败属于代码错误，不能伪装成“算法模块未提供”。
+    """
+    module_name = "backend.app.services.analysis"
     try:
-        from . import analysis as module
-    except ImportError as exc:
-        raise data_not_ready(REAL_ALGORITHM_PENDING) from exc
-    return module
+        return importlib.import_module(module_name)
+    except ModuleNotFoundError as exc:
+        if exc.name == module_name:
+            raise data_not_ready(REAL_ALGORITHM_PENDING) from exc
+        raise
 
 
 def _empty_distribution() -> Distribution:
@@ -145,6 +151,34 @@ def _connect() -> Iterator[duckdb.DuckDBPyConnection]:
         yield connection
     finally:
         connection.close()
+
+
+def validate_database() -> None:
+    """启动自检：库可读、与当前 manifest 同版本、包含 job_counts 表。
+
+    不满足直接拒绝启动，避免陈旧或损坏的库被当成真实数据对外服务。
+    未建库（模拟模式）时跳过，请求阶段仍按 503 处理。
+    """
+    if not real_data_ready():
+        return
+    manifest = real_manifest()
+    path = db_path()
+    try:
+        with _connect() as connection:
+            meta = dict(connection.execute("SELECT key, value FROM dataset_meta").fetchall())
+            job_rows = int(connection.execute("SELECT count(*) FROM job_counts").fetchone()[0])
+    except Exception as exc:
+        raise RuntimeError(
+            f"数据库无法读取或结构过期（{path}）：请重新运行 backend/scripts/import_data.py"
+        ) from exc
+
+    for key in ("data_version", "schema_version", "output_sha256"):
+        if meta.get(key) != manifest.get(key):
+            raise RuntimeError(
+                f"数据库与当前 clean-v1 manifest 不一致（{key}）：请重新运行 backend/scripts/import_data.py"
+            )
+    if job_rows <= 0:
+        raise RuntimeError("数据库缺少 job_counts 统计表：请重新运行 backend/scripts/import_data.py")
 
 
 def _build_where(
@@ -180,18 +214,34 @@ def _float_or_none(value: object) -> float | None:
     return number
 
 
-def _real_meta() -> MetaData:
+@lru_cache(maxsize=8)
+def _filter_options_cached(
+    db_file: str, mtime_ns: int
+) -> dict[str, tuple[tuple[str, str], ...]]:
+    """选项在一个数据库版本内是静态的；按路径 + mtime 缓存，避免每次请求 4 次全表 DISTINCT。"""
     with _connect() as connection:
-        options: dict[str, list[CodeOption]] = {}
+        options: dict[str, tuple[tuple[str, str], ...]] = {}
         for column in ("city", "company_type", "education", "experience"):
             rows = connection.execute(
                 f"SELECT DISTINCT {column} FROM records WHERE {column} IS NOT NULL ORDER BY {column}"
             ).fetchall()
-            options[column] = [CodeOption(value=row[0], label=row[0]) for row in rows]
+            options[column] = tuple((row[0], row[0]) for row in rows)
+    return options
+
+
+def _real_meta() -> MetaData:
+    path = db_path()
+    cached = _filter_options_cached(str(path), path.stat().st_mtime_ns)
+    filter_options = FilterOptions(
+        **{
+            column: [CodeOption(value=value, label=label) for value, label in pairs]
+            for column, pairs in cached.items()
+        }
+    )
     analysis_version, candidates = _analysis_meta()
     return MetaData(
         fields=[FieldDoc(**doc) for doc in FIELD_DOCS],
-        filter_options=FilterOptions(**options),
+        filter_options=filter_options,
         capabilities=Capabilities(),
         analysis_version=analysis_version,
         distance_candidates=candidates,
@@ -341,15 +391,14 @@ def _real_job_options(q: str | None, page: int, page_size: int) -> JobOptionsDat
     with _connect() as connection:
         total = int(
             connection.execute(
-                f"SELECT count(DISTINCT job_title) FROM records{where}", params
+                f"SELECT count(*) FROM job_counts{where}", params
             ).fetchone()[0]
         )
         rows = connection.execute(
             f"""
-            SELECT job_title, count(*) AS n
-            FROM records{where}
-            GROUP BY job_title
-            ORDER BY n DESC, job_title ASC
+            SELECT job_title, total_records
+            FROM job_counts{where}
+            ORDER BY total_records DESC, job_title ASC
             LIMIT ? OFFSET ?
             """,
             [*params, page_size, offset],

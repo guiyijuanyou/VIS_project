@@ -7,12 +7,21 @@ r"""FastAPI 应用入口。
 from __future__ import annotations
 
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 
 from .core.errors import register_error_handlers
 from .routers import health, jobs, meta, options, overview, records, regions
+from .services.repository import validate_database
 from .settings import API_VERSION, allow_mock
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    validate_database()
+    yield
+
 
 app = FastAPI(
     title="职位画像与城市就业机会可视分析系统 API",
@@ -24,6 +33,7 @@ app = FastAPI(
     openapi_url="/openapi.json",
     docs_url="/docs",
     redoc_url=None,
+    lifespan=lifespan,
 )
 
 register_error_handlers(app)

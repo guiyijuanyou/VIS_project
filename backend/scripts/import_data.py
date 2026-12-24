@@ -161,6 +161,14 @@ def _create_schema(con: duckdb.DuckDBPyConnection) -> None:
         """
     )
     con.execute("CREATE TABLE dataset_meta (key VARCHAR PRIMARY KEY, value VARCHAR)")
+    con.execute(
+        """
+        CREATE TABLE job_counts (
+            job_title VARCHAR PRIMARY KEY,
+            total_records INTEGER NOT NULL
+        )
+        """
+    )
 
 
 def _create_indexes(con: duckdb.DuckDBPyConnection) -> None:
@@ -190,6 +198,15 @@ def _fill(con: duckdb.DuckDBPyConnection, parquet: Path, manifest: dict) -> None
         ("imported_at", datetime.now(timezone.utc).isoformat()),
     ]
     con.executemany("INSERT INTO dataset_meta (key, value) VALUES (?, ?)", meta_rows)
+    con.execute(
+        """
+        INSERT INTO job_counts (job_title, total_records)
+        SELECT job_title, CAST(count(*) AS INTEGER)
+        FROM records
+        WHERE job_title IS NOT NULL
+        GROUP BY job_title
+        """
+    )
 
 
 def _where_from_filters(filters: dict) -> tuple[str, list[object]]:
@@ -291,6 +308,15 @@ def _check_structure(con: duckdb.DuckDBPyConnection, manifest: dict) -> dict:
         """
     ).fetchone()[0]
     _require(missing_core == 0, f"主键/状态/关键类别存在空值：{missing_core} 条")
+
+    jobs_rows, jobs_sum = con.execute(
+        "SELECT count(*), coalesce(sum(total_records), 0) FROM job_counts"
+    ).fetchone()
+    distinct_jobs = con.execute(
+        "SELECT count(DISTINCT job_title) FROM records WHERE job_title IS NOT NULL"
+    ).fetchone()[0]
+    _require(int(jobs_rows) == int(distinct_jobs), f"job_counts 行数不一致：{jobs_rows} != {distinct_jobs}")
+    _require(int(jobs_sum) == int(row_count), f"job_counts 计数合计不一致：{jobs_sum} != {row_count}")
 
     null_counts = con.execute(
         "SELECT " + ", ".join(f"count(*) FILTER (WHERE {name} IS NULL)" for name in COLUMNS) + " FROM records"
@@ -404,7 +430,16 @@ def import_dataset(
         raise
     connection.close()
 
-    os.replace(staging, db_path)
+    try:
+        os.replace(staging, db_path)
+    except PermissionError as exc:
+        for suffix in ("", ".wal"):
+            candidate = Path(str(staging) + suffix)
+            if candidate.exists():
+                candidate.unlink()
+        raise ImportCheckError(
+            f"目标数据库正被占用（{db_path}）：请先停止正在运行的服务后重试"
+        ) from exc
     return report
 
 

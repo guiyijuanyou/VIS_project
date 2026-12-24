@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.core.errors import not_found
 from backend.app.main import app
+from backend.app.services import repository
 from backend.scripts.import_data import (
     DEFAULT_SCHEMA,
     DEFAULT_SOURCE,
@@ -396,3 +397,70 @@ def test_independent_recompute_matches_analysis_v1(real_report: tuple[dict, str]
     assert report["passed"] is True
     assert report["job_pair"]["max_diff"] <= 1e-8
     assert report["region_pair"]["diff"] <= 1e-8
+
+
+def test_salary_filters_keep_only_valid_records(client: TestClient) -> None:
+    cases = [
+        ({"salary_min": 20}, 35466, 24.5),
+        ({"salary_max": 10}, 297133, 6.5),
+        ({"salary_min": 7.5, "salary_max": 7.5}, 34685, 7.5),
+    ]
+    for params, total, median in cases:
+        data = client.get("/api/v1/overview", params=params).json()["data"]
+        assert data["total_records"] == total
+        assert data["salary_valid_count"] == total
+        assert data["salary_median"] == pytest.approx(median, abs=1e-8)
+
+
+def test_empty_profile_keeps_salary_object_shape(client: TestClient) -> None:
+    data = client.get(
+        "/api/v1/jobs/profile",
+        params={"job_title": AC09_LEFT, "city": "__not_a_city__"},
+    ).json()["data"]
+    assert data["total_records"] == 0
+    assert data["salary"] == {
+        "valid_count": 0,
+        "q1": None,
+        "median": None,
+        "q3": None,
+        "min": None,
+        "max": None,
+    }
+    for name in ("city", "company_type", "education", "experience"):
+        assert data["distributions"][name] == {"denominator": 0, "items": []}
+
+
+def test_validate_database_rejects_manifest_mismatch(
+    monkeypatch: pytest.MonkeyPatch, real_report: tuple[dict, str], tmp_path
+) -> None:
+    _, db_path = real_report
+    monkeypatch.setenv("VIS_DB_PATH", db_path)
+    manifest = json.loads((DEFAULT_SOURCE / "manifest.json").read_text(encoding="utf-8"))
+    manifest["output_sha256"] = "0" * 64
+    fake_manifest = tmp_path / "manifest.json"
+    fake_manifest.write_text(json.dumps(manifest), encoding="utf-8")
+    monkeypatch.setattr("backend.app.settings.MANIFEST_PATH", fake_manifest)
+    with pytest.raises(RuntimeError, match="不一致"):
+        repository.validate_database()
+
+
+def test_validate_database_rejects_corrupt_db(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    corrupt = tmp_path / "corrupt.duckdb"
+    corrupt.write_bytes(b"not a duckdb file")
+    monkeypatch.setenv("VIS_DB_PATH", str(corrupt))
+    with pytest.raises(RuntimeError, match="无法读取"):
+        repository.validate_database()
+
+
+def test_analysis_module_internal_import_error_not_masked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fake_import(name: str):
+        raise ModuleNotFoundError("No module named 'some_dep'", name="some_dep")
+
+    monkeypatch.setattr(repository.importlib, "import_module", fake_import)
+    with pytest.raises(ModuleNotFoundError) as excinfo:
+        repository._analysis_module()
+    assert excinfo.value.name == "some_dep"
