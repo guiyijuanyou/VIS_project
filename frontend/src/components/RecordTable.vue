@@ -42,7 +42,7 @@ const columns: DataTableColumn[] = [
   { key: 'is_extra_duplicate', label: '额外重复' },
 ]
 const labels = {
-  record_id: '记录 ID', source_row: '来源行号', job_title: '职位', city: '地区',
+  record_id: '记录 ID', source_row: '来源行号', city: '地区', job_title: '职位',
   company: '企业', company_type: '行业', education: '学历', experience: '经验',
   salary_raw: '报价原串', salary_status: '解析状态', salary_unit: '单位',
   salary_lower: '下界', salary_upper: '上界', salary_mid: '中点', pay_months: '计薪月数',
@@ -80,12 +80,12 @@ function inspect(row: RecordItem) {
 
   <dialog ref="details" aria-labelledby="record-heading" @close="selected = undefined">
     <header>
-      <h2 id="record-heading">来源行 {{ selected?.source_row }} · {{ store.dataVersion }}</h2>
+      <h2 id="record-heading">来源行 {{ selected?.source_row }} <small>{{ store.dataVersion }}</small></h2>
       <button class="btn" type="button" autofocus @click="details?.close()">关闭</button>
     </header>
     <p class="chart-note">{{ store.summary }} · 空值以 — 表示</p>
     <dl v-if="selected">
-      <div v-for="(label, key) in labels" :key="key">
+      <div v-for="(label, key) in labels" :key="key" :class="{ wide: ['record_id', 'job_title', 'salary_status', 'salary_raw'].includes(key) }">
         <dt>{{ label }}</dt>
         <dd class="mono">
           <template v-if="key === 'is_extra_duplicate'">{{ selected[key] ? '是' : '否' }}</template>
@@ -99,31 +99,69 @@ function inspect(row: RecordItem) {
 
 <style scoped>
 .records { margin-top: var(--space-3); max-height: calc(13 * var(--row-height) + 1px); }
+.records :deep(.dt tr > :first-child) {
+  position: sticky;
+  left: 0;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+}
+.records :deep(.dt th:first-child) { z-index: 2; }
 .row-link {
   border: none;
   color: var(--color-brand);
   background: transparent;
   font-weight: var(--weight-semibold);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  min-width: 40px;
-  padding: 6px 0;
+  min-width: 42px;
+  padding: 8px 0;
   text-align: right;
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: 4px;
 }
+.row-link:hover { text-decoration-color: currentColor; }
 dialog {
-  border: 1px solid var(--color-border);
+  padding: 0 var(--space-6) var(--space-4);
+  width: min(94vw, 660px);
+  max-height: 88dvh;
+  border: 0;
   border-radius: var(--radius-lg);
+  background: var(--color-surface);
   color: var(--color-text);
-  width: min(94vw, 610px);
-  max-height: 86vh;
-  padding: var(--space-5);
   overflow-wrap: anywhere;
 }
-dialog::backdrop { background: rgba(29, 53, 74, .38); }
-header { display: flex; gap: var(--space-2); justify-content: space-between; align-items: center; }
-h2 { font-size: var(--text-lg); }
-dl { margin-bottom: 0; }
-dl > div { display: grid; grid-template-columns: 80px 1fr; padding: 6px; border-top: 1px solid var(--color-border); }
+dialog::backdrop { background: rgba(23, 35, 34, .32); }
+header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: var(--space-5) var(--space-2);
+  gap: var(--space-2);
+  background: var(--color-surface);
+}
+h2 { font-size: 21px; font-variant-numeric: tabular-nums; }
+small { margin-left: var(--space-2); color: var(--color-text-muted); font-size: var(--text-sm); font-weight: normal; }
+.chart-note { margin-top: 0; }
+dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-6);
+  margin: var(--space-5) 0 0;
+}
+dl > div {
+  display: grid;
+  grid-template-columns: 6em 1fr;
+  align-items: baseline;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border);
+}
+.wide { grid-column: 1 / -1; }
 dt { font-size: var(--text-sm); color: var(--color-text-secondary); }
 dd { margin: 0; white-space: pre-wrap; }
+@media (max-width: 600px) {
+  dialog { padding-inline: var(--space-4); }
+  dl { grid-template-columns: 1fr; }
+  dl > div { padding: var(--space-2) 0; }
+}
 </style>

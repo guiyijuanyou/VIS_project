@@ -50,18 +50,23 @@ function clearRange() {
 </script>
 
 <template>
-  <aside class="panel filter" aria-label="分析条件">
+  <aside class="filter scroll-area" aria-label="分析条件">
     <header class="filter__head">
-      <h2>分析条件 <span v-if="store.activeCount" class="num">{{ store.activeCount }} 项</span></h2>
+      <h2>
+        <svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+          <path d="M2 6h4m4 0h8M2 14h8m4 0h4"/><circle cx="8" cy="6" r="2"/><circle cx="12" cy="14" r="2"/>
+        </svg>
+        分析条件 <span v-if="store.activeCount" class="num">{{ store.activeCount }} 项</span></h2>
       <button class="btn btn--ghost expand" type="button" :aria-expanded="expanded" @click="expanded = !expanded">
         {{ expanded ? '收起' : '展开筛选' }}
       </button>
-      <button class="btn btn--ghost" type="button" :disabled="!store.activeCount && !dirty && !jobText" @click="store.resetFilters()">重置</button>
+      <button class="btn btn--ghost" type="button" :disabled="!store.activeCount && !dirty && !jobText" @click="store.resetFilters()">清除筛选</button>
     </header>
+    <p v-if="store.activeCount && !expanded" class="summary" :title="store.summary">{{ store.summary }}</p>
     <div class="groups" :class="{ expanded }">
-      <p class="note">同一项可多选，满足其中之一即可。不同项须同时满足。代码区分大小写。</p>
+      <p class="note">每项可多选，不同项须同时满足。<br />代码区分大小写。</p>
       <section v-for="key in dimensions" :key="key" class="group">
-        <label :for="'filter-' + key">{{ dimensionNames[key] }}代码</label>
+        <label :for="'filter-' + key">{{ dimensionNames[key] }}<span class="visually-hidden">代码</span></label>
         <div v-if="store.filters[key].length" class="selected">
           <Tag v-for="code in store.filters[key]" :key="code" tone="brand" removable :title="code" @remove="store.toggle(key, code)">
             {{ shortLabel(code, 19) }}
@@ -78,14 +83,14 @@ function clearRange() {
           </form>
           <button v-if="jobs.error.value" type="button" class="note" :title="jobs.error.value" @click="jobs.run()">选项加载失败，点击重试</button>
         </template>
-        <select v-else :id="'filter-' + key" class="field" @change="selectCode(key, $event)">
-          <option value="">选择{{ dimensionNames[key] }}</option>
+        <select v-else :id="'filter-' + key" class="field" :class="{ chosen: store.filters[key].length }" @change="selectCode(key, $event)">
+          <option value="">{{ store.filters[key].length ? '继续添加' : '全部' }}{{ dimensionNames[key] }}</option>
           <option v-for="item in store.meta?.filter_options[key]" :key="item.value" :value="item.value" :disabled="store.filters[key].includes(item.value)">
             {{ item.value }}{{ item.label && item.label !== item.value ? ' · ' + item.label : '' }}
           </option>
         </select>
       </section>
-      <section class="group">
+      <section class="group salary">
         <div class="filter__head">
           <strong>报价中点（K）</strong>
           <button v-if="dirty || low !== '' || high !== ''" class="clear" type="button" @click="clearRange">清空范围</button>
@@ -97,7 +102,7 @@ function clearRange() {
           <button class="btn" type="submit" :disabled="!dirty || !!rangeError">应用</button>
         </form>
         <p v-if="rangeError" role="alert">{{ rangeError }}，未应用。</p>
-        <p v-else class="note">{{ dirty ? '范围尚未应用。' : '包含边界，设置后仅保留有效报价。' }}</p>
+        <p v-else class="note">{{ dirty ? '范围尚未应用。' : '含上下限。设置后仅保留有效报价。' }}</p>
       </section>
     </div>
   </aside>
@@ -106,32 +111,56 @@ function clearRange() {
 <style scoped>
 .filter {
   position: sticky;
-  top: calc(var(--topbar-height) + var(--space-4));
-  padding: var(--space-4);
-  max-height: calc(100vh - var(--topbar-height) - var(--space-6));
-  overflow-y: auto;
-  font-size: var(--text-sm);
+  top: calc(var(--topbar-height) + var(--space-6));
+  padding: 0 2px 2px var(--column-gap);
+  margin: 0 -2px -2px 0;
+  max-height: calc(100dvh - var(--topbar-height) - var(--space-8));
+  border-left: 1px solid var(--color-border);
+  min-width: 0;
 }
-.filter__head, form { display: flex; align-items: center; gap: var(--space-1); }
+.filter__head, form, h2 { display: flex; align-items: center; gap: var(--space-2); }
 .filter__head { justify-content: space-between; }
-h2 { font-size: var(--text-md); }
+h2 { font-size: var(--text-lg); }
 h2 span { font-size: var(--text-xs); color: var(--color-brand); }
-.groups { display: grid; gap: var(--space-3); margin-top: var(--space-2); }
-.note { color: var(--color-text-secondary); font-size: var(--text-xs); }
+.filter__head .btn { padding: 0; background: transparent; }
+.filter__head .btn:not(:disabled):hover { text-decoration: underline; text-underline-offset: 4px; }
+.groups { display: grid; gap: 17px; margin-top: var(--space-2); }
+.note, .summary { color: var(--color-text-secondary); font-size: var(--text-sm); }
 .group { display: grid; min-width: 0; gap: 6px; }
-.group label { font-weight: var(--weight-semibold); }
-.group:last-child { padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
-.selected { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.group label, strong { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.salary { margin-top: var(--space-1); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+.salary .note { font-size: var(--text-xs); }
+.selected { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
 .field { width: 100%; }
-.btn { flex: none; padding: 0 var(--space-2); }
+select.field { color: var(--color-text-secondary); }
+select.chosen { color: var(--color-brand); }
+.btn { flex: none; padding: 0 10px; }
 .clear, button.note { border: 0; background: none; font-size: var(--text-xs); color: var(--color-brand); }
-[role="alert"] { color: var(--color-negative); }
-.expand { display: none; }
+[role="alert"] { color: var(--color-negative); font-size: var(--text-sm); }
+.expand, .summary { display: none; }
 @media (max-width: 960px) {
-  .filter { position: static; max-height: none; padding: var(--space-2) var(--space-3); }
-  .groups { display: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); align-items: start; }
+  .filter {
+    position: static;
+    order: -1;
+    margin: 0;
+    padding: 0 0 var(--space-3);
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .groups {
+    display: none;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 218px), 1fr));
+    align-items: start;
+    gap: var(--space-4);
+    padding-bottom: var(--space-2);
+  }
   .groups.expanded { display: grid; }
   .groups > .note { grid-column: 1 / -1; }
+  .salary { padding: 0; margin: 0; border: none; }
   .expand { display: inline-flex; margin-left: auto; }
+  .summary { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  h2 { font-size: var(--text-md); }
 }
 </style>

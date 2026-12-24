@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** 指标卡：名称清晰、数值突出、单位与口径在次级层级 */
+/** 相邻指标共用一套标签、数值和口径排版。 */
 defineProps<{ label: string; value: string; unit?: string; caption?: string; tone?: 'default' | 'positive' | 'negative' | 'warning' }>()
 </script>
 
@@ -18,51 +18,20 @@ defineProps<{ label: string; value: string; unit?: string; caption?: string; ton
 .metric {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: var(--space-3);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
+  gap: var(--space-1);
   min-width: 0;
 }
-
-.metric__label {
-  font-size: var(--text-xs);
-  color: var(--color-text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
+.metric__label, .metric__unit { font-size: var(--text-sm); color: var(--color-text-secondary); }
 .metric__value {
-  font-size: var(--text-lg);
+  font-size: var(--text-2xl);
+  line-height: 1.25;
   font-weight: var(--weight-semibold);
   color: var(--color-text);
+  letter-spacing: -.025em;
 }
-
-.metric__value--positive {
-  color: var(--color-positive);
-}
-
-.metric__value--negative {
-  color: var(--color-negative);
-}
-
-.metric__value--warning {
-  color: var(--color-warning);
-}
-
-.metric__unit {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-normal);
-  color: var(--color-text-secondary);
-}
-
-.metric__caption {
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+.metric__value--positive { color: var(--color-positive); }
+.metric__value--negative { color: var(--color-negative); }
+.metric__value--warning { color: var(--color-warning-text); }
+.metric__unit { font-weight: var(--weight-normal); }
+.metric__caption { font-size: var(--text-xs); color: var(--color-text-muted); }
 </style>

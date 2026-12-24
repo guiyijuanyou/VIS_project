@@ -9,7 +9,7 @@ frontend/
   package.json tsconfig.json vite.config.ts index.html .env.example
   scripts/demo.mjs                    离线模拟试用页打包
   tests/ui.mjs                        浏览器回归与模拟截图
-  src/main.ts App.vue                App = Sidebar + Topbar + 主内容 + 分析条件栏
+  src/main.ts App.vue                顶部导航、主内容、分析条件栏和口径说明
   src/router/index.ts                三个页签（hash 路由，切页保留条件）
   src/api/{client,endpoints,types,error}.ts   统一请求层 + mock/real 切换
   src/mock/{dataset,handlers}.ts     模拟数据与模拟响应（文件头标注 SIMULATED）
@@ -18,7 +18,7 @@ frontend/
   src/styles/{tokens,main}.css       Design Tokens + 全局原子类（唯一视觉来源）
   src/charts/theme.ts                图表色板与坐标轴/提示框默认样式
   src/components/
-    Sidebar Topbar PageHeader ChartContainer MetricCard
+    Topbar PageHeader ChartContainer MetricCard
     FilterPanel DataTable(table-types.ts) Pagination SearchInput Select Tabs Tag Tooltip
     EmptyState LoadingState ErrorState StateBlock
     OverviewCards RegionScatter RegionCompare SimilarRegions

@@ -72,31 +72,32 @@ watch(() => [...store.compareJobs], () => void distanceQuery.run(), { immediate:
 </script>
 
 <template>
-  <PageHeader title="职位画像与差异" subtitle="先查看单个职位的发布结构与报价，再比较候选职位的全局差异。">
+  <PageHeader title="职位画像与差异" subtitle="查看单个职位的发布结构和报价分布，比较不同职位的差异。">
     <template #actions>
-      <button class="btn" type="button" @click="comparison?.scrollIntoView()">比较职位 ↓</button>
+      <button class="btn btn--ghost" type="button" @click="comparison?.scrollIntoView()">比较职位 ↓</button>
     </template>
   </PageHeader>
 
-  <ChartContainer title="选择职位" hint="按原代码搜索，区分大小写。下方数字为全局记录数，点击代码查看画像。">
-    <div class="picker">
-      <SearchInput v-model="keyword" placeholder="输入完整或部分职位代码" width="min(100%, 360px)" @submit="loadOptions()" />
+  <ChartContainer class="picker" title="选择职位" hint="按原代码搜索，区分大小写。每个职位旁列出全局记录数。">
+    <template #meta>
+      <SearchInput v-model="keyword" placeholder="输入完整或部分职位代码" width="100%" @submit="loadOptions()" />
       <button v-if="search" class="btn btn--ghost" type="button" @click="keyword = ''; loadOptions()">查看全部</button>
-    </div>
+    </template>
     <StateBlock
       :status="optionsQuery.status.value" :error="optionsQuery.error.value"
       :empty="!options?.items.length" empty-title="没有匹配的职位"
       empty-text="请核对原代码及大小写，或清空搜索词。"
       @retry="optionsQuery.run()"
     >
-      <div class="choices">
+      <div class="choices choices--jobs">
         <button
-          v-for="item in options?.items" :key="item.job_title" type="button" class="btn num"
+          v-for="item in options?.items" :key="item.job_title" type="button" class="choice num"
           :aria-pressed="store.focusJob === item.job_title"
           :title="item.job_title" :aria-label="`查看 ${item.job_title} 画像，全局 ${item.total_records} 条`"
           @click="store.setFocusJob(item.job_title)"
         >
-          <span class="mono">{{ shortLabel(item.label, 14) }}</span> · {{ formatCount(item.total_records) }}
+          <span class="mono">{{ shortLabel(item.label, 14) }}</span>
+          <span class="choice__count">{{ formatCount(item.total_records) }}</span>
         </button>
       </div>
       <Pagination
@@ -108,14 +109,14 @@ watch(() => [...store.compareJobs], () => void distanceQuery.run(), { immediate:
     </StateBlock>
   </ChartContainer>
 
-  <ChartContainer title="职位画像" :hint="store.focusJob ? '仅将职位条件设为当前代码，保留其余筛选。' : undefined">
+  <ChartContainer class="portrait" :title="store.focusJob ? '职位画像 · ' + store.focusJob : '职位画像'"
+    :hint="store.focusJob ? '以当前职位替换职位筛选，保留其余条件。' : undefined">
     <template #meta>
       <button v-if="profile?.total_records && profileQuery.status.value === 'success'" type="button"
-        class="btn btn--primary" title="将职位筛选改为当前代码，查看对应来源行" @click="openEvidence">
+        class="btn" title="将职位筛选改为当前代码，查看对应来源行" @click="openEvidence">
         按此职位查明细
       </button>
     </template>
-    <p v-if="store.focusJob" class="focus">当前职位 <strong class="mono">{{ store.focusJob }}</strong></p>
     <StateBlock
       :status="profileQuery.status.value" :error="profileQuery.error.value" :empty="!profile?.total_records"
       :empty-title="profile ? '当前职位没有匹配记录' : '尚未选择职位'"
@@ -127,22 +128,22 @@ watch(() => [...store.compareJobs], () => void distanceQuery.run(), { immediate:
   </ChartContainer>
 
   <div ref="comparison" class="comparison">
-    <ChartContainer title="职位差异度矩阵" hint="从下方候选中选择 2～4 个职位。全局基线不随筛选重算。">
-      <template #meta><Tag tone="brand">全局基线 · {{ store.compareJobs.length }} / 4</Tag></template>
+    <ChartContainer title="职位差异度矩阵" hint="选择 2～4 个候选职位比较。全局基线不随筛选重算。">
+      <template #meta><Tag>已选 {{ store.compareJobs.length }} / 4</Tag></template>
       <EmptyState
         v-if="candidates.length < 2" title="暂时无法比较职位"
         :hint="store.meta?.analysis_version ? '基线候选不足两个。' : '算法尚未就绪，仍可查看上方职位画像。'"
       />
       <template v-else>
-        <div class="choices">
+        <div class="choices choices--compare">
           <button
-            v-for="candidate in candidates" :key="candidate.value" type="button" class="btn mono"
+            v-for="candidate in candidates" :key="candidate.value" type="button" class="choice mono"
             :title="candidate.value" :aria-label="`比较 ${candidate.value}`"
             :aria-pressed="store.compareJobs.includes(candidate.value)"
             @click="store.toggleCompareJob(candidate.value)"
           >
-            <strong v-if="store.compareJobs.includes(candidate.value)">{{ store.compareJobs.indexOf(candidate.value) + 1 }} ·</strong>
-            {{ shortLabel(candidate.label, 14) }}
+            <span aria-hidden="true">{{ store.compareJobs.includes(candidate.value) ? '✓' : '+' }}</span>
+            <span>{{ shortLabel(candidate.label, 14) }}</span>
           </button>
         </div>
         <div v-if="store.compareJobs.length" class="order">
@@ -163,31 +164,96 @@ watch(() => [...store.compareJobs], () => void distanceQuery.run(), { immediate:
 </template>
 
 <style scoped>
-.picker, .choices, .order, .focus {
+.picker, .portrait {
+  container-type: inline-size;
+  container-name: jobs;
+}
+
+.portrait :deep(.chart__title) {
+  overflow-wrap: anywhere;
+}
+
+.picker :deep(.chart__head) {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.picker :deep(.chart__meta) {
+  width: min(100%, 340px);
+  flex-wrap: nowrap;
+}
+
+.picker :deep(.btn) {
+  flex-shrink: 0;
+}
+
+.choices {
+  display: grid;
+  column-gap: var(--space-6);
+}
+
+.choices--jobs {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.choices--compare {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 128px), 1fr));
+}
+
+.choices:not(:last-child) {
+  margin-bottom: var(--space-3);
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: left;
+  min-width: 0;
+  min-height: var(--row-height);
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.choices--jobs .choice {
+  justify-content: space-between;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.choice__count {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  flex: none;
+}
+
+.choice:hover, .choice[aria-pressed="true"] {
+  color: var(--color-brand);
+}
+
+.choice[aria-pressed="true"] {
+  font-weight: var(--weight-semibold);
+}
+
+.choice:hover .mono, .choice[aria-pressed="true"] .mono,
+.choices--compare .choice:hover span:last-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.order {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-
-.choices:last-child {
-  margin-bottom: 0;
-}
-
-.choices button[aria-pressed="true"] {
-  border-color: var(--color-brand);
-  background: var(--color-brand-soft);
-  color: var(--color-brand-strong);
-}
-
-.focus, .order {
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
   overflow-wrap: anywhere;
 }
 
-.focus strong, .order .mono {
+.order .mono {
   color: var(--color-brand-strong);
 }
 
@@ -197,5 +263,14 @@ watch(() => [...store.compareJobs], () => void distanceQuery.run(), { immediate:
 
 .comparison {
   scroll-margin-top: calc(var(--topbar-height) + var(--space-3));
+}
+
+@container jobs (max-width: 710px) {
+  .choices--jobs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  .picker :deep(.chart__meta) { width: 100%; }
+  .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-4); }
 }
 </style>

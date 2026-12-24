@@ -4,7 +4,7 @@ defineProps<{ title: string; hint?: string; meta?: string }>()
 </script>
 
 <template>
-  <section class="panel chart">
+  <section class="chart">
     <header class="chart__head">
       <div class="chart__titles">
         <h2 class="chart__title">{{ title }}</h2>
@@ -24,49 +24,35 @@ defineProps<{ title: string; hint?: string; meta?: string }>()
 
 <style scoped>
 .chart {
-  padding: var(--space-4);
+  min-width: 0;
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
 }
-
 .chart__head {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-4);
-  padding-bottom: var(--space-3);
-  border-bottom: var(--border-width) solid var(--color-border);
-  margin-bottom: var(--space-3);
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
 }
-
-.chart__titles {
-  min-width: 0;
-}
-
-.chart__title {
-  font-size: var(--text-md);
-  font-weight: var(--weight-semibold);
-  color: var(--color-text);
-}
-
-.chart__hint {
-  margin-top: 2px;
-  font-size: var(--text-xs);
+.chart__titles, .chart__body { min-width: 0; }
+.chart__title { font-size: var(--text-lg); }
+.chart__hint, .chart__meta-text {
+  font-size: var(--text-sm);
   color: var(--color-text-secondary);
 }
-
+.chart__hint { margin-top: var(--space-1); }
 .chart__meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   flex: none;
+  max-width: 100%;
 }
-
-.chart__meta-text {
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
-}
-@media (max-width: 600px) {
-  .chart { padding: var(--space-3); }
-  .chart__head { flex-wrap: wrap; gap: var(--space-2); }
-  .chart__meta:empty { display: none; }
+.chart__meta:empty { display: none; }
+@media (max-width: 620px) {
+  .chart { padding-top: var(--space-4); }
+  .chart__head { flex-wrap: wrap; }
 }
 </style>

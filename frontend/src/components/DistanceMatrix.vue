@@ -28,8 +28,8 @@ const reference = computed(() => props.data.method.salary_reference)
 function cellStyle(value: number | null) {
   if (value === null) return { background: 'var(--color-surface-alt)' }
   return {
-    background: `color-mix(in srgb, var(--color-brand) ${value * 100}%, var(--color-surface))`,
-    color: value > 0.63 ? 'var(--color-surface)' : 'var(--color-text)',
+    background: `color-mix(in srgb, var(--color-brand-strong) ${value * 100}%, var(--color-surface))`,
+    color: value > 0.6 ? 'var(--color-surface)' : 'var(--color-text)',
   }
 }
 </script>
@@ -37,6 +37,7 @@ function cellStyle(value: number | null) {
 <template>
   <div class="matrix">
     <div>
+      <h3>职位对差异度</h3>
       <div class="scroll-area">
         <table aria-label="职位差异度矩阵">
           <thead>
@@ -63,7 +64,7 @@ function cellStyle(value: number | null) {
           </tbody>
         </table>
       </div>
-      <p class="chart-note">颜色越深，差异越大。点击非对角单元格可切换职位对。</p>
+      <p class="chart-note">颜色越深，差异越大。点击数值查看各维度的差异。</p>
     </div>
 
     <div class="matrix__detail">
@@ -71,16 +72,27 @@ function cellStyle(value: number | null) {
         <span>{{ labels[pair[0]] }} ↔ {{ labels[pair[1]] }}</span>
         <span :title="String(score ?? '不可比')">总差异度 {{ score === null ? '不可比' : formatNumber(score, 4) }}</span>
       </h3>
-      <ul v-if="component" class="matrix__components num">
-        <li v-for="[key, label] in dimensions" :key="key">
-          <span>{{ label }}</span>
-          <div class="matrix__bar">
-            <div v-if="component[key] != null" class="matrix__fill" :style="{ width: `${component[key]! * 100}%` }"></div>
-          </div>
-          <span :title="String(component[key] ?? '不可用')">{{ formatNumber(component[key], 4) }}</span>
-          <span class="text-secondary">权重 {{ formatPercent(data.method.weights[key], 0) }}</span>
-        </li>
-      </ul>
+      <template v-if="component">
+        <div class="matrix__axis num">
+          <span>维度</span>
+          <svg width="100%" height="24" aria-hidden="true">
+            <text v-for="x in [0, 50, 100]" :key="x" :x="x + '%'" y="17" text-anchor="middle">{{ x / 100 }}</text>
+          </svg>
+          <span>差异度</span>
+          <span>权重</span>
+        </div>
+        <ul class="matrix__components num">
+          <li v-for="[key, label] in dimensions" :key="key">
+            <span>{{ label }}</span>
+            <svg width="100%" height="100%" aria-hidden="true">
+              <line v-for="x in [0, 25, 50, 75, 100]" :key="x" :x1="x + '%'" :x2="x + '%'" y1="0%" y2="100%" />
+              <circle v-if="component[key] != null" :cx="component[key]! * 100 + '%'" cy="50%" r="4.5" />
+            </svg>
+            <span :title="String(component[key] ?? '不可用')">{{ formatNumber(component[key], 4) }}</span>
+            <span class="text-secondary">{{ formatPercent(data.method.weights[key], 0) }}</span>
+          </li>
+        </ul>
+      </template>
       <EmptyState v-else title="该职位对缺少分量" hint="暂时无法解释各维差异。" />
     </div>
   </div>
@@ -97,8 +109,8 @@ function cellStyle(value: number | null) {
 .matrix {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-  gap: var(--space-5);
-  margin-top: var(--space-3);
+  gap: var(--space-7);
+  margin-top: var(--space-5);
 }
 
 .matrix > div {
@@ -107,7 +119,7 @@ function cellStyle(value: number | null) {
 
 table {
   width: 100%;
-  border-spacing: 2px;
+  border-spacing: 3px;
   font-size: var(--text-sm);
   text-align: center;
 }
@@ -120,13 +132,14 @@ th {
 
 td {
   background: var(--color-surface-alt);
+  color: var(--color-text-secondary);
   padding: 0;
   min-width: 52px;
 }
 
 .matrix__cell {
   width: 100%;
-  min-height: var(--row-height);
+  min-height: calc(var(--row-height) + var(--space-1));
   font: inherit;
   border: 0;
   padding: var(--space-1);
@@ -138,13 +151,13 @@ td {
   outline-offset: -2px;
 }
 
-.matrix__detail h3 {
+.matrix h3 {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--space-2);
   font-size: var(--text-base);
-  margin: var(--space-1) 0 var(--space-3);
+  margin: 0 0 var(--space-2);
 }
 
 .matrix__components {
@@ -154,33 +167,47 @@ td {
   font-size: var(--text-sm);
 }
 
-.matrix__components li {
+.matrix__components li, .matrix__axis {
   display: grid;
-  grid-template-columns: 5em 1fr 4em 5.5em;
+  grid-template-columns: 5.4rem minmax(0, 1fr) 4rem 3rem;
   gap: var(--space-2);
   align-items: center;
-  min-height: var(--control-height);
-}
-
-.matrix__components li span:nth-last-child(-n+2) {
   text-align: right;
 }
 
-.matrix__bar {
-  height: 8px;
-  background: var(--color-surface-alt);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
+.matrix__components li {
+  fill: var(--color-brand);
 }
 
-.matrix__fill {
-  height: 100%;
-  background: var(--color-brand);
+.matrix__components svg { height: 32px; }
+.matrix__axis {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  fill: currentColor;
 }
+
+.matrix__components li > :first-child, .matrix__axis > :first-child {
+  text-align: left;
+}
+
+.matrix__detail svg {
+  min-width: 0;
+  align-self: stretch;
+  overflow: visible;
+}
+
+.matrix__components line { stroke: var(--color-border); }
 
 .method {
   border-top: var(--border-width) solid var(--color-border);
   padding-top: var(--space-3);
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 420px) {
+  .matrix__components li, .matrix__axis {
+    grid-template-columns: 4.8rem 1fr 3.5rem 2.4rem;
+    gap: var(--space-1);
+  }
 }
 </style>

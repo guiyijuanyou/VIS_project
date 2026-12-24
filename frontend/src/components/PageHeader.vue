@@ -18,37 +18,21 @@ defineProps<{ title: string; subtitle?: string }>()
 <style scoped>
 .page-header {
   display: flex;
-  align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-4);
-  padding-bottom: var(--space-1);
-}
-
-.page-header__text {
-  min-width: 0;
-}
-
-.page-header__title {
-  font-size: var(--text-xl);
-  font-weight: var(--weight-semibold);
-  color: var(--color-text);
-}
-
-.page-header__subtitle {
-  margin-top: var(--space-1);
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  max-width: 76ch;
-}
-
-.page-header__actions {
-  display: flex;
   align-items: center;
-  gap: var(--space-2);
-  flex: none;
+  flex-wrap: wrap;
+  gap: var(--space-3);
 }
-@media (max-width: 600px) {
-  .page-header { flex-wrap: wrap; gap: var(--space-2); }
-  .page-header__actions:empty { display: none; }
+.page-header__text { min-width: 0; }
+.page-header__title { font-size: var(--text-xl); letter-spacing: .01em; }
+.page-header__subtitle {
+  margin-top: 6px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-base);
+}
+.page-header__actions { display: flex; align-items: center; gap: var(--space-2); }
+.page-header__actions:empty { display: none; }
+@media (max-width: 720px) {
+  .page-header__subtitle { font-size: var(--text-sm); }
 }
 </style>

@@ -16,6 +16,7 @@ const box = computed(() => {
   const position = (v: number) => max === min ? 50 : (v - min) / (max - min) * 100
   return {
     values: [min, q1, median, q3, max],
+    ticks: (min === max ? [50] : [0, 50, 100]).map(x => ({ x, value: min + x / 100 * (max - min) })),
     start: position(min), end: position(max),
     left: position(q1), right: position(q3), center: position(median),
   }
@@ -32,11 +33,17 @@ const box = computed(() => {
       </Tag>
     </div>
     <template v-if="box">
-      <svg class="salary__box" width="100%" height="40" aria-hidden="true">
-        <line :x1="`${box.start}%`" :x2="`${box.end}%`" y1="20" y2="20" />
-        <line v-for="(end, index) in [box.start, box.end]" :key="index" :x1="`${end}%`" :x2="`${end}%`" y1="12" y2="28" />
-        <rect :x="`${box.left}%`" :width="`${box.right - box.left}%`" y="7" height="26" />
-        <line :x1="`${box.center}%`" :x2="`${box.center}%`" y1="6" y2="34" stroke-width="3" />
+      <svg class="salary__box" width="100%" height="110" aria-hidden="true">
+        <g v-for="tick in box.ticks" :key="tick.x" class="salary__tick">
+          <line :x1="tick.x + '%'" :x2="tick.x + '%'" y1="8" y2="76" />
+          <text :x="tick.x + '%'" y="96" :text-anchor="tick.x === 0 ? 'start' : tick.x === 100 ? 'end' : 'middle'">
+            {{ formatNumber(tick.value) }}
+          </text>
+        </g>
+        <line :x1="box.start + '%'" :x2="box.end + '%'" y1="42" y2="42" />
+        <line v-for="(end, index) in [box.start, box.end]" :key="index" :x1="end + '%'" :x2="end + '%'" y1="30" y2="54" />
+        <rect :x="box.left + '%'" :width="box.right - box.left + '%'" y="21" height="42" />
+        <line :x1="box.center + '%'" :x2="box.center + '%'" y1="20" y2="64" stroke-width="3" class="salary__median" />
       </svg>
       <dl class="salary__values num">
         <div v-for="(value, i) in box.values" :key="labels[i]">
@@ -44,7 +51,7 @@ const box = computed(() => {
           <dd :title="String(value)">{{ formatNumber(value) }}</dd>
         </div>
       </dl>
-      <p class="chart-note">箱体从 Q1 到 Q3，粗线表示中位数，两端为最小值和最大值。</p>
+      <p class="chart-note">箱内为中间 50% 的报价，粗线为中位数，两端为最小值和最大值。</p>
     </template>
     <EmptyState v-else-if="!salary?.valid_count" title="无有效报价" hint="当前职位有发布记录，但没有可用于统计的 K 报价区间。" />
     <EmptyState v-else title="报价统计不完整" hint="缺少五数概括所需的数值。" />
@@ -53,18 +60,18 @@ const box = computed(() => {
 
 <style scoped>
 .salary {
-  margin-top: var(--space-4);
-  padding-top: var(--space-3);
-  border-top: var(--border-width) solid var(--color-border);
+  min-width: 0;
 }
 
 .salary__head {
   display: flex;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
+  justify-content: space-between;
   flex-wrap: wrap;
   align-items: center;
-  margin-bottom: var(--space-2);
-  font-size: var(--text-sm);
+  min-height: var(--control-height);
+  margin-bottom: var(--space-3);
+  font-size: var(--text-xs);
   color: var(--color-text-secondary);
 }
 
@@ -76,15 +83,24 @@ const box = computed(() => {
 .salary__box {
   display: block;
   overflow: visible;
-  stroke: var(--color-brand);
-  fill: var(--color-brand-soft);
+  stroke: var(--color-text);
+  fill: var(--color-surface-alt);
+  font-variant-numeric: tabular-nums;
+}
+
+.salary__median { stroke: var(--color-brand); }
+.salary__tick { stroke: var(--color-border); }
+.salary__tick text {
+  font-size: var(--text-xs);
+  fill: var(--color-text-secondary);
+  stroke: none;
 }
 
 .salary__values {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  margin: var(--space-1) 0 0;
-  font-size: var(--text-sm);
+  margin: var(--space-3) 0;
+  font-size: var(--text-xs);
   color: var(--color-text-secondary);
   text-align: center;
 }
@@ -94,8 +110,9 @@ const box = computed(() => {
 }
 
 .salary__values dd {
-  margin: 0;
+  margin: var(--space-1) 0 0;
   color: var(--color-text);
+  font-size: var(--text-md);
   font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
 }

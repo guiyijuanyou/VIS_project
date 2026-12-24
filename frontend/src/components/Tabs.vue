@@ -22,39 +22,19 @@ const emit = defineEmits<{ (e: 'update:modelValue', value: string): void }>()
 </template>
 
 <style scoped>
-.tabs {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  border-bottom: var(--border-width) solid var(--color-border);
-}
-
+.tabs { display: flex; gap: var(--space-5); }
 .tabs__item {
-  position: relative;
   padding: var(--space-2) 0;
   border: none;
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: var(--text-sm);
-  transition: color var(--transition-fast);
+  font-size: var(--text-base);
 }
-
-.tabs__item:hover {
-  color: var(--color-text);
-}
-
+.tabs__item:hover { color: var(--color-brand); }
 .tabs__item--active {
-  color: var(--color-brand);
+  color: var(--color-text);
   font-weight: var(--weight-semibold);
-}
-
-.tabs__item--active::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  background: var(--color-brand);
+  text-decoration: underline;
+  text-underline-offset: 5px;
 }
 </style>

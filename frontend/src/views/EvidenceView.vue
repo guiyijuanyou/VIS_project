@@ -18,20 +18,20 @@ const compared = computed(() => manual.value ? store.compareRegions : rows.value
 </script>
 
 <template>
-  <PageHeader title="条件比较与证据" subtitle="按相同条件核对地区统计和来源记录。地区比较与职位画像的选择不会自动限定明细。" />
-  <section class="panel snapshot" aria-label="统计口径">
-    <strong>生效条件</strong><span>{{ store.summary }}</span>
-    <strong>统计口径</strong><span>保留重复记录 · 有效报价取区间中点（{{ store.salaryUnit }}） · 分位数采用线性插值</span>
-    <strong>版本</strong><span>数据 {{ store.dataVersion }} · 接口 {{ store.metadata?.schema_version }} · 算法 {{ store.meta?.analysis_version ?? '未就绪' }}</span>
-  </section>
-  <ChartContainer title="同一条件下的地区比较" :hint="manual ? '沿用地区总览中的选择。移除全部后恢复默认列表。' : '默认展示发布量最多的三个地区，可在地区总览中指定比较对象。'">
+  <PageHeader title="条件比较与证据" subtitle="核对当前条件下的地区差异，按来源行号回查招聘记录。" />
+  <dl class="snapshot" aria-label="统计口径">
+    <div><dt>生效条件</dt><dd>{{ store.summary }}</dd></div>
+    <div><dt>记录与报价</dt><dd>保留重复记录，报价取有效区间中点（{{ store.salaryUnit }}），分位数采用线性插值。</dd></div>
+    <div><dt>版本</dt><dd class="num">数据 {{ store.dataVersion }}　接口 {{ store.metadata?.schema_version }}　算法 {{ store.meta?.analysis_version ?? '未就绪' }}</dd></div>
+  </dl>
+  <ChartContainer title="地区比较" :hint="manual ? '沿用总览中选定的地区，明细范围以生效条件为准。' : '按当前发布量列出前三个地区。'">
     <template #meta><router-link class="btn" to="/regions">选择地区</router-link></template>
     <StateBlock :status="regions.status.value" :error="regions.error.value" :empty="!compared.length"
       empty-text="没有地区记录，请放宽筛选条件。" @retry="regions.run">
       <RegionCompare :items="rows" :selected="compared" :removable="manual" @remove="store.toggleCompareRegion" />
     </StateBlock>
   </ChartContainer>
-  <ChartContainer title="来源记录明细" hint="按来源行号升序排列。点击行号查看完整代码、报价原串和解析字段。">
+  <ChartContainer title="来源记录明细" hint="来源行号从小到大排列。点击行号查看原始报价与解析详情。">
     <RecordTable />
   </ChartContainer>
 </template>
@@ -39,13 +39,15 @@ const compared = computed(() => manual.value ? store.compareRegions : rows.value
 <style scoped>
 .snapshot {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--space-2) var(--space-5);
-  padding: var(--space-4);
+  margin: 0;
+  gap: 6px;
   font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-  overflow-wrap: anywhere;
 }
-.snapshot strong { color: var(--color-text); }
-.snapshot span:first-of-type { color: var(--color-brand); }
+.snapshot div { display: grid; grid-template-columns: 6em 1fr; gap: var(--space-3); }
+dt { color: var(--color-text-muted); }
+dd { margin: 0; overflow-wrap: anywhere; }
+.snapshot div:first-child dd { font-weight: var(--weight-semibold); }
+@media (max-width: 720px) {
+  .snapshot div { grid-template-columns: 5em 1fr; }
+}
 </style>

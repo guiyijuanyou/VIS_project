@@ -28,38 +28,16 @@ withDefaults(defineProps<{ title?: string; message?: string; hint?: string }>(),
 .error {
   display: flex;
   align-items: flex-start;
+  flex-wrap: wrap;
   gap: var(--space-2);
-  padding: var(--space-3);
-  border: var(--border-width) solid #ecd3cf;
-  border-radius: var(--radius-sm);
-  background: var(--color-negative-soft);
+  padding: var(--space-4) 0;
   color: var(--color-negative);
 }
-
-.error__icon {
-  flex: none;
-  margin-top: 1px;
-}
-
-.error__text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.error__title {
+.error__icon { flex: none; margin-top: 2px; }
+.error__text { flex: 1 1 180px; min-width: 0; display: grid; gap: var(--space-1); }
+.error__message, .error__hint {
   font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-}
-
-.error__message {
-  font-size: var(--text-xs);
-  word-break: break-all;
-}
-
-.error__hint {
-  font-size: var(--text-xs);
   color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
 }
 </style>

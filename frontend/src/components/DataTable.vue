@@ -34,6 +34,7 @@ const props = withDefaults(
           <td
             v-for="column in props.columns"
             :key="column.key"
+            :data-label="column.label"
             :class="column.align === 'right' ? 'dt__cell--right' : undefined"
           >
             <slot name="cell" :row="row" :column="column">{{ row[column.key] }}</slot>
@@ -45,53 +46,35 @@ const props = withDefaults(
 </template>
 
 <style scoped>
-.dt-wrap {
-  max-width: 100%;
-  overflow-x: auto;
-}
-
+.dt-wrap { max-width: 100%; overflow-x: auto; }
 .dt {
   width: 100%;
-  min-width: 100%;
-  border-collapse: collapse;
+  border-spacing: 0;
   font-size: var(--text-sm);
-  /* auto 布局：列宽不足时表格横向滚动，而不是把单元格内容裁掉 */
-  table-layout: auto;
+  font-variant-numeric: tabular-nums;
 }
-
-.dt th,
-.dt td {
-  padding: 0 var(--space-2);
+.dt th, .dt td {
+  padding: 0 var(--space-3);
   height: var(--row-height);
-  border-bottom: var(--border-width) solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
   text-align: left;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-
 .dt th {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--color-surface-alt);
+  border-bottom-color: var(--color-border-strong);
+  background: var(--color-surface);
   color: var(--color-text-secondary);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-  border-bottom: var(--border-width) solid var(--color-border-strong);
+  font-weight: var(--weight-medium);
 }
-
-.dt tbody tr:hover td {
-  background: var(--color-bg);
-}
-
-.dt--dense th,
-.dt--dense td {
-  height: 28px;
-}
-
-.dt .dt__cell--right {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+.dt :is(th, td):first-child { padding-left: 2px; }
+.dt :is(th, td):last-child { padding-right: 2px; }
+.dt tbody tr:is(:hover, :focus-within) td { background: var(--color-surface-alt); }
+.dt--dense :is(th, td) { height: 32px; }
+.dt .dt__cell--right { text-align: right; }
+@media (max-width: 1200px) {
+  .dt :is(th, td) { padding: 0 var(--space-2); }
 }
 </style>

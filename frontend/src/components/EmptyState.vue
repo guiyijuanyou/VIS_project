@@ -2,7 +2,7 @@
 /** 空结果：说明“当前条件下没有数据”，不显示为 0 */
 withDefaults(defineProps<{ title?: string; hint?: string }>(), {
   title: '当前条件下没有数据',
-  hint: '接口返回空结果，不是 0；请放宽筛选条件或重置。',
+  hint: '请放宽条件或清除筛选。',
 })
 </script>
 
@@ -24,34 +24,12 @@ withDefaults(defineProps<{ title?: string; hint?: string }>(), {
 .empty {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  border: var(--border-width) dashed var(--color-border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg);
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
   color: var(--color-text-secondary);
 }
-
-.empty__icon {
-  flex: none;
-  margin-top: 1px;
-  color: var(--color-text-muted);
-}
-
-.empty__text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.empty__title {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  color: var(--color-text);
-}
-
-.empty__hint {
-  font-size: var(--text-xs);
-  color: var(--color-text-secondary);
-}
+.empty__icon { flex: none; margin-top: 1px; color: var(--color-text-muted); }
+.empty__text { display: flex; flex-direction: column; gap: 2px; }
+.empty__title { font-weight: var(--weight-medium); color: var(--color-text); }
+.empty__hint { font-size: var(--text-sm); }
 </style>

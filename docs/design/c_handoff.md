@@ -15,9 +15,9 @@
 
 ## 版本与校验
 
-- 主线基点 `22d4d8e`，本地分支 `feat/ui-v1-handoff`，前端实现提交 `696201cbecf3937039d657d460adce7ac3cfc17f`。`git rev-parse 696201c:frontend/src` 应得 `cf7e68d020c92680a0febf9a965657ab5b08d555`。文档提交号可用 `git log -1 --format=%H -- docs/design/c_handoff.md` 查询。
+- 首版交接分支 `feat/ui-v1-handoff` 在 `dadef48` 合入 `main`。本轮在主线上更新三页排版、点图和窄屏表格。当前界面见[样式指南](ui_style_guide.md)，可在仓库根目录运行 `git log -1 --format=%H -- frontend/src` 核对前端提交。
 - 接口 schema `1.0`。前端模拟和后端固定样例的数据与算法版本均为 `mock-v1`，两套模拟的数值不同。H1 仅核对 `clean-v1` 样例，未加载全量或真实算法。
-- [前端运行及测试](../../frontend/README.md) · [v1 对接说明](request_contract_notes.md) · [截图 SHA-256](screenshots/SHA256SUMS)。离线文件本次 SHA-256 为 `1c6b9523317b335dab66fe58723cac007168cc4561b0be0861e8f480c4585656`。可用 `Get-FileHash -Algorithm SHA256 -LiteralPath .\模拟试用.html` 核实本次导出，重新生成后以新产物为准。
+- [前端运行及测试](../../frontend/README.md) · [v1 对接说明](request_contract_notes.md) · [截图 SHA-256](screenshots/SHA256SUMS)。离线文件本次 SHA-256 为 `8a67c29fdc44481e94a33f3f901f2acb83c842f41bc1b3af1fd7a02df94be845`。可用 `Get-FileHash -Algorithm SHA256 -LiteralPath .\模拟试用.html` 核实本次导出，重新生成后以新产物为准。
 
 ## H1 样例核对
 
@@ -35,12 +35,12 @@ Windows，Node.js 22.22.0，npm 10.9.4，Vite 5.4.21，Playwright Core 1.56.1，
 |---|---|
 | `npm run build` | 类型检查和默认模拟构建通过 |
 | `$env:VITE_API_MODE='real'` 后执行 `npm run build -- --outDir .tmp/real` | 构建通过，产物没有本地模拟处理模块 |
-| `npm run test:ui -- --screenshots` | 通过模拟交互、四个维度、矩阵反转、全局基线、快速切换和来源行。102 页检查包含越界页，前 101 页合计 2,004 条，顺序连续。三页在 390、820、1080 和 1440 像素宽度核对 |
+| `npm run test:ui -- --screenshots` | 通过模拟交互、四个维度、矩阵反转、全局基线、快速切换和来源行。102 页检查包含越界页，前 101 页合计 2,004 条，顺序连续。三页在 320、390、820、1080 和 1440 像素宽度核对 |
 | `npm run demo:mock` 后执行 `npm run test:ui -- --offline` | Chrome 断网时三页流程通过，无 API 请求 |
 | `npm run test:ui -- --backend --h1=.tmp/h1.json` | 8 个接口通过固定样例结构联调，覆盖重复键、404、422、空页、条件回显错误与重试。H1 表格隔离测试通过 |
 | `npm run test:ui -- --unready` | 缺数据且关闭模拟时两次返回 503，显示请求编号，没有回落 |
 
-后端联调以项目根目录运行 `python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 18117`。先分别设置 `$env:APP_ALLOW_MOCK='1'` 或 `'0'` 后启动，对应测试前端终端设置 `$env:VITE_PROXY_TARGET='http://127.0.0.1:18117'`。`.tmp/h1.json` 是本机只读使用的样例副本，复测可换成 A 提供的文件路径。代码保留在本地分支，未向远程推送。
+后端固定样例和缺数据测试在未导入数据的仓库副本中运行，保留原工作区中的数据文件。分别设置 `$env:APP_ALLOW_MOCK='1'` 或 `'0'` 后，在副本根目录运行 `python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 18117`。前端终端设置 `$env:VITE_PROXY_TARGET='http://127.0.0.1:18117'`。`.tmp/h1.json` 是本机只读使用的样例副本，复测可换成 A 提供的文件路径。
 
 ## 接收人待确认
 

@@ -12,7 +12,6 @@ import RegionCompare from '@/components/RegionCompare.vue'
 import SimilarRegions from '@/components/SimilarRegions.vue'
 import StateBlock from '@/components/StateBlock.vue'
 import EmptyState from '@/components/EmptyState.vue'
-import Tag from '@/components/Tag.vue'
 
 const store = useFilterStore()
 const overview = useAsyncQuery(signal => api.overview(store.filters, signal))
@@ -29,6 +28,7 @@ watch(() => store.queryKey, () => {
 watch(reference, () => { void similar.run() }, { immediate: true })
 
 const rows = computed(() => regions.data.value?.items ?? [])
+const hasQuotes = computed(() => rows.value.some(row => row.salary?.median != null))
 const otherCities = computed(() => {
   const matched = new Set(rows.value.map(row => row.city))
   return store.meta?.filter_options.city.filter(item => !matched.has(item.value)) ?? []
@@ -47,7 +47,11 @@ function changeReference(event: Event) {
 </script>
 
 <template>
-  <PageHeader title="地区发布与报价总览" subtitle="按当前条件统计发布量。选中地区可比较报价，并查看行业结构相近的地区。" />
+  <PageHeader title="地区招聘概览">
+    <template #actions>
+      <span v-if="rows.length" class="coverage num">覆盖 {{ rows.length }} 个地区</span>
+    </template>
+  </PageHeader>
 
   <StateBlock :status="overview.status.value" :error="overview.error.value" @retry="overview.run">
     <OverviewCards v-if="overview.data.value" :overview="overview.data.value" />
@@ -55,15 +59,32 @@ function changeReference(event: Event) {
 
   <ChartContainer
     title="发布量与报价中位数"
-    hint="每个点代表一个地区。点击圆点可加入或移出比较。"
-    :meta="regions.status.value === 'success' ? `共 ${rows.length} 个地区` : ''"
+    :hint="hasQuotes ? '圆点越大，有效报价越多。点击圆点可加入或移出比较。' : ''"
   >
+    <template #meta>
+      <div v-if="hasQuotes" class="legend">
+        <span>有效报价 ≥ {{ store.sampleThreshold }} 条</span>
+        <span>小样本（少于 {{ store.sampleThreshold }} 条）</span>
+      </div>
+    </template>
     <StateBlock :status="regions.status.value" :error="regions.error.value" @retry="regions.run">
-      <RegionScatter v-if="rows.length" :items="rows" :selected="store.compareRegions" @toggle="store.toggleCompareRegion" />
+      <RegionScatter
+        v-if="rows.length"
+        :items="rows"
+        :selected="store.compareRegions"
+        :median="overview.data.value?.salary_median"
+        @toggle="store.toggleCompareRegion"
+      />
       <EmptyState v-else title="没有匹配的地区记录" hint="请放宽条件或清除筛选。" />
+    </StateBlock>
+  </ChartContainer>
 
+  <ChartContainer v-if="regions.status.value === 'success'" title="地区比较">
+    <template #meta>
       <div class="comparison">
-        <h2>地区比较 <span class="num">{{ store.compareRegions.length }} / 4</span></h2>
+        <span v-if="store.compareRegions.length === 4" role="status">再选将替换首位 {{ reference }}</span>
+        <span v-else-if="!store.compareRegions.length">可选 2～4 个地区</span>
+        <span v-else class="num">已选 {{ store.compareRegions.length }} / 4</span>
         <select class="field" aria-label="选择比较地区" @change="chooseCity">
           <option value="" selected>选择比较地区</option>
           <option v-for="row in rows" :key="row.city" :value="row.city" :disabled="store.compareRegions.includes(row.city)">
@@ -76,22 +97,23 @@ function changeReference(event: Event) {
           </optgroup>
         </select>
         <button v-if="store.compareRegions.length" type="button" class="btn btn--ghost" @click="store.setCompareRegions([])">清空比较</button>
-        <span v-if="store.compareRegions.length === 4" role="status">再选将替换首位 {{ reference }}</span>
-        <span v-else-if="store.compareRegions.length < 2">选择 2～4 个地区，比较不改变筛选条件。</span>
       </div>
-      <RegionCompare :items="rows" :selected="store.compareRegions" @remove="store.toggleCompareRegion" />
-    </StateBlock>
+    </template>
+    <RegionCompare :items="rows" :selected="store.compareRegions" @remove="store.toggleCompareRegion" />
   </ChartContainer>
 
-  <ChartContainer title="相似地区" hint="按全局行业发布结构比较，不随筛选重算。相似度不表示地理距离。">
-    <template #meta><Tag tone="brand">全局基线</Tag></template>
-    <label v-if="store.compareRegions.length > 1" class="reference">
-      参照地区
-      <select class="field" aria-label="参照地区" :value="reference" @change="changeReference">
-        <option v-for="city in store.compareRegions" :key="city" :value="city">{{ city }}</option>
-      </select>
-      <span>切换后移至比较首位</span>
-    </label>
+  <ChartContainer
+    :title="similar.data.value ? `${similar.data.value.city} 的相似地区` : '相似地区'"
+    hint="全局基线按行业发布结构比较，不随筛选重算。相似度不表示地理距离。"
+  >
+    <template #meta>
+      <label v-if="store.compareRegions.length > 1" class="reference">
+        参照地区
+        <select class="field" aria-label="参照地区" title="切换后移至地区比较首位" :value="reference" @change="changeReference">
+          <option v-for="city in store.compareRegions" :key="city" :value="city">{{ city }}</option>
+        </select>
+      </label>
+    </template>
     <StateBlock
       :status="similar.status.value"
       :error="similar.error.value"
@@ -106,35 +128,44 @@ function changeReference(event: Event) {
 </template>
 
 <style scoped>
+.coverage,
 .comparison,
-.reference {
+.reference,
+.legend {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.comparison,
+.reference,
+.legend {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-3);
-  font-size: var(--text-sm);
-}
-
-.comparison {
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: var(--border-width) solid var(--color-border);
-}
-
-.comparison h2 {
-  font-size: var(--text-md);
 }
 
 .comparison .field {
-  width: 172px;
+  width: 156px;
   max-width: 100%;
 }
 
-.comparison span,
-.reference span {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-normal);
-  color: var(--color-text-secondary);
+.legend {
+  gap: var(--space-1) var(--space-5);
+  font-size: var(--text-xs);
+}
+
+.legend span::before {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--color-brand);
+  content: '';
+}
+
+.legend span:last-child::before {
+  background: var(--color-warning);
 }
 </style>

@@ -52,10 +52,24 @@ try {
   }
   const mobile = async () => {
     const desktop = page.viewportSize()
-    for (const width of [390, 820, 1080]) {
+    for (const width of [320, 390, 820, 1080]) {
       await page.setViewportSize({ width, height: 844 })
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '页面横向溢出 ' + width + 'px')
+      if (width <= 390 && await $('.region-table').count()) {
+        assert(await $('.region-table').evaluate(table => table.scrollWidth <= table.clientWidth), '地区比较被截断')
+      }
+      if (width <= 390 && await $('.records').count()) {
+        const drift = await $('.records').evaluate(table => {
+          const rowNumber = table.querySelector('tbody td')
+          const left = rowNumber.getBoundingClientRect().left
+          table.scrollLeft = table.scrollWidth
+          const distance = rowNumber.getBoundingClientRect().left - left
+          table.scrollLeft = 0
+          return distance
+        })
+        assert.ok(Math.abs(drift) < 1, '横向滚动时来源行号应保持可见')
+      }
     }
     await page.setViewportSize(desktop)
   }
